@@ -68,7 +68,6 @@ class BusinessLogic {
         ]);
         if (!$id) { return ['ok' => false, 'errors' => ['form' => 'Something went wrong. Please try again in a moment.']]; }
 
-        $this->sendWhatsApp($phone, $name, $prog, self::refNo($id));
         return ['ok' => true, 'id' => $id];
     }
 
@@ -94,42 +93,6 @@ class BusinessLogic {
 
     public function getRegistration($id) {
         return $this->dataAccess->getRegistration($id);
-    }
-
-    /** WhatsApp confirmation through Meta. Skipped until TN_WA_TEMPLATE is set in config.php. */
-    private function sendWhatsApp($phone, $name, $programme, $ref) {
-        if (!defined('TN_WA_TEMPLATE') || TN_WA_TEMPLATE === '' || !defined('META_WHATSAPP_TOKEN')) { return; }
-        $payload = [
-            'messaging_product' => 'whatsapp',
-            'to' => '91' . $phone,
-            'type' => 'template',
-            'template' => [
-                'name' => TN_WA_TEMPLATE,
-                'language' => ['code' => 'en'],
-                'components' => [[
-                    'type' => 'body',
-                    'parameters' => [
-                        ['type' => 'text', 'parameter_name' => 'name', 'text' => mb_substr($name, 0, 30)],
-                        ['type' => 'text', 'parameter_name' => 'programme', 'text' => $programme],
-                        ['type' => 'text', 'parameter_name' => 'refno', 'text' => $ref],
-                    ],
-                ]],
-            ],
-        ];
-        $ch = curl_init('https://graph.facebook.com/v25.0/' . TN_WA_PHONE_ID . '/messages');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . META_WHATSAPP_TOKEN, 'Content-Type: application/json'],
-            CURLOPT_POSTFIELDS => json_encode($payload),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 8,
-        ]);
-        $resp = curl_exec($ch);
-        $err = curl_errno($ch) ? curl_error($ch) : '';
-        curl_close($ch);
-        $data = json_decode((string) $resp, true);
-        $status = $err ?: ($data['messages'][0]['message_status'] ?? (isset($data['error']) ? 'ERROR: ' . $data['error']['message'] : 'sent'));
-        file_put_contents(__DIR__ . '/whatsapp_log.txt', date('Y-m-d H:i:s') . " | $ref | To: $phone | Status: $status" . PHP_EOL, FILE_APPEND);
     }
 
     // ---------------- admin panel ----------------
