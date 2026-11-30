@@ -1,0 +1,22 @@
+# Secrets: real settings live only on the server (copy config.example.php to config.php)
+config.php
+readme.md
+qalbchaimessageapi.php
+swayamvaramessageapi.php
+
+# Logs with customer phone numbers
+whatsapp_log.txt
+*.log
+
+# Local screenshots / scratch
+fit_*.png
+wa_desk.png
+wa_mob.png
+New folder/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

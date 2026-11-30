@@ -1,0 +1,177 @@
+<?php
+require_once __DIR__ . '/config.php';
+
+/**
+ * Database layer for the TransNational "Register Your Interest" form.
+ * Every query is a prepared statement. The table is created on first
+ * use, so a fresh server only needs the database itself to exist.
+ */
+class DataAccess {
+    private $db;
+
+    public function __construct() {
+        mysqli_report(MYSQLI_REPORT_OFF);
+        $this->db = @new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+        if ($this->db->connect_error) {
+            $this->log('Database connection failed: ' . $this->db->connect_error);
+            throw new Exception('Database connection failed');
+        }
+        $this->db->set_charset('utf8mb4');
+        $this->ensureTable();
+    }
+
+    private function log($msg) {
+        error_log($msg);
+        file_put_contents(__DIR__ . '/db_error.txt', date('Y-m-d H:i:s') . ' | ' . $msg . PHP_EOL, FILE_APPEND);
+    }
+
+    private function ensureTable() {
+        $sql = "CREATE TABLE IF NOT EXISTS tn_registrations (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(120) NOT NULL,
+            whatsapp VARCHAR(15) NOT NULL,
+            age TINYINT UNSIGNED NOT NULL,
+            qualification VARCHAR(60) NOT NULL,
+            programme VARCHAR(60) NOT NULL,
+            district VARCHAR(60) NOT NULL,
+            email VARCHAR(160) NULL,
+            passing_year SMALLINT UNSIGNED NULL,
+            preferred_field VARCHAR(80) NULL,
+            german_level VARCHAR(40) NULL,
+            experience_or_score VARCHAR(20) NULL,
+            destination VARCHAR(60) NULL,
+            timeline VARCHAR(40) NULL,
+            consent TINYINT(1) NOT NULL DEFAULT 1,
+            details_added_at DATETIME NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_whatsapp (whatsapp),
+            KEY idx_programme (programme),
+            KEY idx_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+        if (!$this->db->query($sql)) {
+            $this->log('Create table failed: ' . $this->db->error);
+        }
+    }
+
+    /** Step 1 (required fields). Returns the new id, or false. */
+    public function createRegistration(array $d) {
+        $stmt = $this->db->prepare(
+            'INSERT INTO tn_registrations (name, whatsapp, age, qualification, programme, district, consent)
+             VALUES (?, ?, ?, ?, ?, ?, 1)'
+        );
+        if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
+        $stmt->bind_param('ssisss', $d['name'], $d['whatsapp'], $d['age'], $d['qualification'], $d['programme'], $d['district']);
+        if (!$stmt->execute()) { $this->log('Insert failed: ' . $stmt->error); $stmt->close(); return false; }
+        $id = $stmt->insert_id;
+        $stmt->close();
+        return $id;
+    }
+
+    /** Step 2 (optional details) for an existing registration. */
+    public function addDetails($id, array $d) {
+        $stmt = $this->db->prepare(
+            'UPDATE tn_registrations SET email = ?, passing_year = ?, preferred_field = ?, german_level = ?,
+                    experience_or_score = ?, destination = ?, timeline = ?, details_added_at = NOW()
+             WHERE id = ?'
+        );
+        if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
+        $stmt->bind_param('sisssssi', $d['email'], $d['passing_year'], $d['preferred_field'], $d['german_level'],
+            $d['experience_or_score'], $d['destination'], $d['timeline'], $id);
+        $ok = $stmt->execute();
+        if (!$ok) { $this->log('Update failed: ' . $stmt->error); }
+        $stmt->close();
+        return $ok;
+    }
+
+    public function whatsappExists($whatsapp) {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tn_registrations WHERE whatsapp = ?');
+        $stmt->bind_param('s', $whatsapp);
+        $stmt->execute();
+        $stmt->bind_result($n);
+        $stmt->fetch();
+        $stmt->close();
+        return $n > 0;
+    }
+
+    public function getRegistration($id) {
+        $stmt = $this->db->prepare('SELECT * FROM tn_registrations WHERE id = ?');
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        return $row;
+    }
+
+    /** Builds the WHERE clause shared by the admin list, count and export. */
+    private function filterSql(array $f, &$types, &$params) {
+        $where = [];
+        $types = '';
+        $params = [];
+        if (!empty($f['q'])) {
+            $where[] = '(name LIKE ? OR whatsapp LIKE ? OR email LIKE ?)';
+            $like = '%' . $f['q'] . '%';
+            $types .= 'sss';
+            array_push($params, $like, $like, $like);
+        }
+        foreach (['programme', 'district', 'qualification'] as $col) {
+            if (!empty($f[$col])) {
+                $where[] = "$col = ?";
+                $types .= 's';
+                $params[] = $f[$col];
+            }
+        }
+        return $where ? ' WHERE ' . implode(' AND ', $where) : '';
+    }
+
+    private function run($sql, $types, $params) {
+        $stmt = $this->db->prepare($sql);
+        if ($types !== '') { $stmt->bind_param($types, ...$params); }
+        $stmt->execute();
+        $res = $stmt->get_result();
+        $rows = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+        $stmt->close();
+        return $rows;
+    }
+
+    public function listRegistrations(array $f, $limit, $offset) {
+        $where = $this->filterSql($f, $types, $params);
+        $types .= 'ii';
+        array_push($params, $limit, $offset);
+        return $this->run('SELECT * FROM tn_registrations' . $where . ' ORDER BY id DESC LIMIT ? OFFSET ?', $types, $params);
+    }
+
+    public function countRegistrations(array $f) {
+        $where = $this->filterSql($f, $types, $params);
+        $rows = $this->run('SELECT COUNT(*) AS n FROM tn_registrations' . $where, $types, $params);
+        return (int) $rows[0]['n'];
+    }
+
+    public function exportRegistrations(array $f) {
+        $where = $this->filterSql($f, $types, $params);
+        return $this->run('SELECT * FROM tn_registrations' . $where . ' ORDER BY id DESC', $types, $params);
+    }
+
+    /** Totals for the dashboard cards. */
+    public function stats() {
+        $out = ['total' => 0, 'today' => 0, 'week' => 0, 'with_details' => 0, 'by_programme' => []];
+        $r = $this->db->query("SELECT COUNT(*) total,
+                SUM(DATE(created_at) = CURDATE()) today,
+                SUM(created_at >= NOW() - INTERVAL 7 DAY) week,
+                SUM(details_added_at IS NOT NULL) with_details
+            FROM tn_registrations")->fetch_assoc();
+        foreach (['total', 'today', 'week', 'with_details'] as $k) { $out[$k] = (int) $r[$k]; }
+        $res = $this->db->query('SELECT programme, COUNT(*) n FROM tn_registrations GROUP BY programme');
+        while ($row = $res->fetch_assoc()) { $out['by_programme'][$row['programme']] = (int) $row['n']; }
+        return $out;
+    }
+
+    public function distinctValues($col) {
+        if (!in_array($col, ['district', 'qualification', 'programme'], true)) { return []; }
+        $res = $this->db->query("SELECT DISTINCT $col v FROM tn_registrations ORDER BY v");
+        return array_column($res->fetch_all(MYSQLI_ASSOC), 'v');
+    }
+
+    public function __destruct() {
+        if ($this->db) { $this->db->close(); }
+    }
+}
