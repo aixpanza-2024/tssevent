@@ -7,19 +7,40 @@ require_once __DIR__ . '/DataAccess.php';
  * dropdowns AND the server-side checks, so they can't drift apart.
  */
 class BusinessLogic {
-    const PROGRAMMES = ['Germany Ausbildung', 'Nursing in Germany', 'Global Careers in Germany', 'Study Abroad', 'Need Career Guidance'];
-    const QUALIFICATIONS = ['Class 10', 'Plus Two', 'ITI', 'Diploma', 'GNM', 'BSc Nursing', "Bachelor's Degree", "Master's Degree", 'Other'];
-    const DISTRICTS = ['Thiruvananthapuram', 'Kollam', 'Pathanamthitta', 'Alappuzha', 'Kottayam', 'Idukki', 'Ernakulam', 'Thrissur', 'Palakkad', 'Malappuram', 'Kozhikode', 'Wayanad', 'Kannur', 'Kasaragod', 'Outside Kerala'];
+    // Lists below follow the client-approved form content (TransNational_Registration_Client_Approval_Updated.pdf)
+    const PROGRAMMES = ['Career Guidance & Counselling', 'Career Opportunities in Germany', 'Engineering', 'Germany Ausbildung – Vocational Training', 'Hospitality', 'Informatics / Information Technology', 'International Higher Education', 'Nursing in Germany'];
+    const PROG_AUSBILDUNG = 'Germany Ausbildung – Vocational Training';
+    // programmes where step 2 asks for work experience instead of academic %
+    const PROG_EXPERIENCE = ['Nursing in Germany', 'Career Opportunities in Germany', 'Engineering', 'Hospitality', 'Informatics / Information Technology'];
+    const QUALIFICATIONS = ['B.Sc. Nursing', "Bachelor's Degree", 'Class 10 / SSLC', 'Class 12 / Plus Two', 'Diploma', 'GNM Nursing', 'ITI', "Master's Degree", 'Other'];
+    const INTAKES = ['March 2027', 'September 2027', 'Flexible / Open to Other Intakes'];
+    const DISTRICTS = ['Outside Kerala', 'Alappuzha', 'Ernakulam', 'Idukki', 'Kannur', 'Kasaragod', 'Kollam', 'Kottayam', 'Kozhikode', 'Malappuram', 'Palakkad', 'Pathanamthitta', 'Thiruvananthapuram', 'Thrissur', 'Wayanad'];
+    // WhatsApp country code => label shown in the dropdown (India first = default)
+    const COUNTRY_CODES = [
+        '+91' => 'India', '+971' => 'UAE', '+966' => 'Saudi Arabia', '+974' => 'Qatar', '+968' => 'Oman',
+        '+965' => 'Kuwait', '+973' => 'Bahrain', '+49' => 'Germany', '+44' => 'UK', '+1' => 'USA / Canada',
+        '+61' => 'Australia', '+64' => 'New Zealand', '+353' => 'Ireland', '+46' => 'Sweden',
+        '+65' => 'Singapore', '+60' => 'Malaysia', '+960' => 'Maldives',
+    ];
     const FIELDS_AUSBILDUNG = ['Nursing', 'Informatics', 'Mechatronics (Machinery, Robotics & Automation)', 'Hospitality', 'Need Guidance'];
     const FIELDS_OTHER = ['Healthcare', 'Engineering', 'Hospitality', 'IT', 'Other', 'Need Guidance'];
-    const GERMAN_LEVELS = ['Not Started', 'Currently Learning', 'A1', 'A2', 'B1', 'B2', 'C1', 'Not Applicable'];
+    const GERMAN_LEVELS = ['Not Started', 'Currently Learning', 'A1', 'A2', 'B1', 'B2', 'Above B2'];
     const DESTINATIONS = ['Germany', 'Sweden', 'Other', 'Open to Suggestions'];
-    const TIMELINES = ['Immediately', '3–6 Months', '6–12 Months', 'Just Exploring'];
 
     private $dataAccess;
 
     public function __construct() {
         $this->dataAccess = new DataAccess();
+    }
+
+    /** "+91 9012345678" from a registration row. */
+    public static function phone(array $r) {
+        return ($r['country_code'] ?? '+91') . ' ' . $r['whatsapp'];
+    }
+
+    /** wa.me link for a registration row (digits only, country code included). */
+    public static function waLink(array $r) {
+        return 'https://wa.me/' . preg_replace('/\D/', '', ($r['country_code'] ?? '+91') . $r['whatsapp']);
     }
 
     public static function refNo($id) {
@@ -42,15 +63,22 @@ class BusinessLogic {
     public function register(array $in) {
         $e = [];
         $name = self::clean($in['name'] ?? '', 120);
-        $phone = preg_replace('/\D/', '', $in['phone'] ?? '');
-        if (strlen($phone) === 12 && substr($phone, 0, 2) === '91') { $phone = substr($phone, 2); }
+        $code = trim((string) ($in['country_code'] ?? '+91'));
+        if (!isset(self::COUNTRY_CODES[$code])) { $code = '+91'; }
+        $phone = ltrim(preg_replace('/\D/', '', $in['phone'] ?? ''), '0');
+        $codeDigits = substr($code, 1);
+        if (strlen($phone) > 10 && strpos($phone, $codeDigits) === 0) { $phone = substr($phone, strlen($codeDigits)); } // code typed twice
         $age = filter_var($in['age'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 15, 'max_range' => 60]]);
         $qual = self::pick($in['qualification'] ?? '', self::QUALIFICATIONS);
         $prog = self::pick($in['programme'] ?? '', self::PROGRAMMES);
         $dist = self::pick($in['district'] ?? '', self::DISTRICTS);
+        $intake = self::pick($in['intake'] ?? '', self::INTAKES);          // optional
+        $german = self::pick($in['language'] ?? '', self::GERMAN_LEVELS);  // optional
 
         if (mb_strlen($name) < 2) { $e['name'] = 'Please enter your full name.'; }
-        if (!preg_match('/^[6-9][0-9]{9}$/', $phone)) { $e['phone'] = 'Enter a valid 10-digit Indian mobile number.'; }
+        if ($code === '+91' ? !preg_match('/^[6-9][0-9]{9}$/', $phone) : !preg_match('/^[0-9]{6,14}$/', $phone)) {
+            $e['phone'] = $code === '+91' ? 'Enter a valid 10-digit Indian mobile number.' : 'Enter a valid mobile number (6 to 14 digits, without the country code).';
+        }
         if ($age === false) { $e['age'] = 'Age must be between 15 and 60.'; }
         if (!$qual) { $e['qualification'] = 'Please choose your qualification.'; }
         if (!$prog) { $e['programme'] = 'Please choose a programme.'; }
@@ -58,13 +86,14 @@ class BusinessLogic {
         if (empty($in['consent'])) { $e['consent'] = 'Please agree to be contacted.'; }
         if ($e) { return ['ok' => false, 'errors' => $e]; }
 
-        if ($this->dataAccess->whatsappExists($phone)) {
+        if ($this->dataAccess->whatsappExists($code, $phone)) {
             return ['ok' => false, 'duplicate' => true, 'errors' => ['phone' => 'This WhatsApp number is already registered. Our counselling team will contact you soon.']];
         }
 
         $id = $this->dataAccess->createRegistration([
-            'name' => $name, 'whatsapp' => $phone, 'age' => $age,
-            'qualification' => $qual, 'programme' => $prog, 'district' => $dist,
+            'name' => $name, 'country_code' => $code, 'whatsapp' => $phone, 'age' => $age,
+            'qualification' => $qual, 'programme' => $prog, 'intake' => $intake, 'district' => $dist,
+            'german_level' => $german,
         ]);
         if (!$id) { return ['ok' => false, 'errors' => ['form' => 'Something went wrong. Please try again in a moment.']]; }
 
@@ -75,7 +104,7 @@ class BusinessLogic {
     public function addDetails($id, array $in) {
         $reg = $this->dataAccess->getRegistration($id);
         if (!$reg) { return false; }
-        $fields = $reg['programme'] === 'Germany Ausbildung' ? self::FIELDS_AUSBILDUNG : self::FIELDS_OTHER;
+        $fields = $reg['programme'] === self::PROG_AUSBILDUNG ? self::FIELDS_AUSBILDUNG : self::FIELDS_OTHER;
         $email = filter_var(trim($in['email'] ?? ''), FILTER_VALIDATE_EMAIL) ?: null;
         $year = filter_var($in['passing_year'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1980, 'max_range' => (int) date('Y') + 5]]) ?: null;
         $extra = filter_var($in['extra'] ?? '', FILTER_VALIDATE_FLOAT);
@@ -84,10 +113,8 @@ class BusinessLogic {
             'email' => $email ? mb_substr($email, 0, 160) : null,
             'passing_year' => $year,
             'preferred_field' => self::pick($in['field'] ?? '', $fields),
-            'german_level' => self::pick($in['language'] ?? '', self::GERMAN_LEVELS),
             'experience_or_score' => $extra,
             'destination' => self::pick($in['country'] ?? '', self::DESTINATIONS),
-            'timeline' => self::pick($in['timeline'] ?? '', self::TIMELINES),
         ]);
     }
 
@@ -121,14 +148,14 @@ class BusinessLogic {
 
     public function exportToCSV(array $filters) {
         $out = [[
-            'Ref No', 'Registered On', 'Name', 'WhatsApp', 'Age', 'Qualification', 'Programme', 'District',
-            'Email', 'Passing Year', 'Preferred Field', 'German Level', 'Experience (yrs) / Score (%)', 'Destination', 'Timeline',
+            'Ref No', 'Registered On', 'Name', 'WhatsApp', 'Age', 'Qualification', 'Programme', 'Preferred Intake', 'District',
+            'German Level', 'Email', 'Passing Year', 'Preferred Field', 'Experience (yrs) / Score (%)', 'Destination',
         ]];
         foreach ($this->dataAccess->exportRegistrations($filters) as $r) {
             $row = [
-                self::refNo($r['id']), $r['created_at'], $r['name'], $r['whatsapp'], $r['age'], $r['qualification'],
-                $r['programme'], $r['district'], $r['email'], $r['passing_year'], $r['preferred_field'],
-                $r['german_level'], $r['experience_or_score'], $r['destination'], $r['timeline'],
+                self::refNo($r['id']), $r['created_at'], $r['name'], '(' . ($r['country_code'] ?? '+91') . ') ' . $r['whatsapp'], $r['age'], $r['qualification'],
+                $r['programme'], $r['intake'], $r['district'], $r['german_level'], $r['email'], $r['passing_year'],
+                $r['preferred_field'], $r['experience_or_score'], $r['destination'],
             ];
             // stop spreadsheet apps treating a value as a formula
             $out[] = array_map(function ($v) {

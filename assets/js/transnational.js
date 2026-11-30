@@ -159,9 +159,23 @@
         if (n && rules[n] && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) { check(n); }
     });
 
-    // phone: digits only
+    // phone: digits only; India = 10 digits, other countries up to 14
+    function isIndia() { return f('country_code').value === '+91'; }
+    function phoneMax() { return isIndia() ? 10 : 14; }
     f('phone').addEventListener('input', function () {
-        this.value = this.value.replace(/\D/g, '').slice(0, 10);
+        this.value = this.value.replace(/\D/g, '').slice(0, phoneMax());
+    });
+    // the box shows just the code ("+91"); the open list shows "India (+91)"
+    function showCode() {
+        var box = form.querySelector('.tn-cc-val');
+        if (box) { box.textContent = f('country_code').value; }
+    }
+    showCode(); // browsers can restore a previous choice on back/refresh
+    f('country_code').addEventListener('change', function () {
+        showCode();
+        f('phone').maxLength = phoneMax();
+        f('phone').value = f('phone').value.slice(0, phoneMax());
+        if (f('phone').value) { check('phone'); }
     });
 
     // one rule per field; returns an error message or ''
@@ -175,8 +189,13 @@
         },
         phone: function (v) {
             if (!v) { return 'Please enter your WhatsApp number.'; }
-            if (v.length !== 10) { return 'The number must be 10 digits.'; }
-            if (!/^[6-9]/.test(v)) { return 'Indian mobile numbers start with 6, 7, 8 or 9.'; }
+            if (/^0/.test(v)) { return 'Leave out the leading 0.'; }
+            if (isIndia()) {
+                if (v.length !== 10) { return 'The number must be 10 digits.'; }
+                if (!/^[6-9]/.test(v)) { return 'Indian mobile numbers start with 6, 7, 8 or 9.'; }
+            } else if (v.length < 6 || v.length > 14) {
+                return 'Enter 6 to 14 digits, without the country code.';
+            }
             return '';
         },
         age: function (v) {
@@ -236,13 +255,13 @@
     // step 2 adapts to the chosen programme (same rules as the template)
     function prepareStep2() {
         var prog = f('programme').value;
-        var list = prog === 'Germany Ausbildung' ? fieldsAus : fieldsOther;
+        var list = prog === form.getAttribute('data-prog-ausbildung') ? fieldsAus : fieldsOther;
         f('field').innerHTML = '<option value="">Select</option>' + list.map(function (o) {
             var opt = document.createElement('option');
             opt.value = o; opt.textContent = o;
             return opt.outerHTML;
         }).join('');
-        var isExperience = prog === 'Nursing in Germany' || prog === 'Global Careers in Germany';
+        var isExperience = JSON.parse(form.getAttribute('data-prog-experience')).indexOf(prog) !== -1;
         document.getElementById('tnExtraLabel').textContent = isExperience ? 'Experience in years' : 'Academic percentage';
         f('extra').max = isExperience ? 40 : 100;
         document.getElementById('tnExtraTip').setAttribute('data-tip', isExperience
@@ -362,4 +381,64 @@
             toggle(ev.target);
         }
     });
+})();
+
+/*
+ * Floating page arrow (bottom-right). Points down while there is another
+ * section below and moves to it; on the last section it points up and goes
+ * back to the first. Works with page-piling (desktop) and normal scrolling
+ * (mobile). Only runs on pages with more than one section.
+ */
+(function () {
+    'use strict';
+    var sections = Array.prototype.slice.call(document.querySelectorAll('#pagepiling > section'));
+    if (sections.length < 2) { return; }
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tn-page-arrow';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(btn);
+
+    function piling() { return !!document.querySelector('.pp-section') && window.jQuery && jQuery.fn.pagepiling && jQuery.fn.pagepiling.moveSectionDown; }
+
+    function currentIndex() {
+        if (piling()) {
+            var active = document.querySelector('.pp-section.active');
+            return Math.max(0, sections.indexOf(active));
+        }
+        // normal scrolling: the last section whose top has passed the middle of the screen
+        var idx = 0, mid = window.innerHeight / 2;
+        sections.forEach(function (s, i) { if (s.getBoundingClientRect().top <= mid) { idx = i; } });
+        // at the very bottom of the page counts as the last section
+        if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) { idx = sections.length - 1; }
+        return idx;
+    }
+
+    function update() {
+        var last = currentIndex() >= sections.length - 1;
+        btn.classList.toggle('is-up', last);
+        btn.setAttribute('aria-label', last ? 'Back to top' : 'Next section');
+        btn.title = last ? 'Back to top' : 'Next section';
+    }
+
+    btn.addEventListener('click', function () {
+        var i = currentIndex(), last = i >= sections.length - 1;
+        if (piling()) {
+            if (last) { jQuery.fn.pagepiling.moveTo(1); } else { jQuery.fn.pagepiling.moveSectionDown(); }
+        } else if (last) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+            sections[i + 1].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    });
+
+    // page-piling switches the "active" class on sections; normal pages scroll
+    if (window.MutationObserver) {
+        var mo = new MutationObserver(update);
+        sections.forEach(function (s) { mo.observe(s, { attributes: true, attributeFilter: ['class'] }); });
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
 })();

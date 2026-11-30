@@ -29,10 +29,12 @@ class DataAccess {
         $sql = "CREATE TABLE IF NOT EXISTS tn_registrations (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(120) NOT NULL,
+            country_code VARCHAR(6) NOT NULL DEFAULT '+91',
             whatsapp VARCHAR(15) NOT NULL,
             age TINYINT UNSIGNED NOT NULL,
             qualification VARCHAR(60) NOT NULL,
             programme VARCHAR(60) NOT NULL,
+            intake VARCHAR(40) NULL,
             district VARCHAR(60) NOT NULL,
             email VARCHAR(160) NULL,
             passing_year SMALLINT UNSIGNED NULL,
@@ -44,23 +46,43 @@ class DataAccess {
             consent TINYINT(1) NOT NULL DEFAULT 1,
             details_added_at DATETIME NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE KEY uq_whatsapp (whatsapp),
+            UNIQUE KEY uq_phone (country_code, whatsapp),
             KEY idx_programme (programme),
             KEY idx_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         if (!$this->db->query($sql)) {
             $this->log('Create table failed: ' . $this->db->error);
         }
+        $this->migrate();
+    }
+
+    /** Brings a table created by an older version up to date (safe to run every time). */
+    private function migrate() {
+        $cols = [];
+        $res = $this->db->query('SHOW COLUMNS FROM tn_registrations');
+        if (!$res) { return; }
+        while ($c = $res->fetch_assoc()) { $cols[$c['Field']] = true; }
+
+        $alter = [];
+        if (!isset($cols['country_code'])) { $alter[] = "ADD COLUMN country_code VARCHAR(6) NOT NULL DEFAULT '+91' AFTER name"; }
+        if (!isset($cols['intake'])) { $alter[] = 'ADD COLUMN intake VARCHAR(40) NULL AFTER programme'; }
+        $idx = $this->db->query("SHOW INDEX FROM tn_registrations WHERE Key_name = 'uq_whatsapp'");
+        if ($idx && $idx->num_rows) { $alter[] = 'DROP INDEX uq_whatsapp, ADD UNIQUE KEY uq_phone (country_code, whatsapp)'; }
+
+        if ($alter && !$this->db->query('ALTER TABLE tn_registrations ' . implode(', ', $alter))) {
+            $this->log('Migration failed: ' . $this->db->error);
+        }
     }
 
     /** Step 1 (required fields). Returns the new id, or false. */
     public function createRegistration(array $d) {
         $stmt = $this->db->prepare(
-            'INSERT INTO tn_registrations (name, whatsapp, age, qualification, programme, district, consent)
-             VALUES (?, ?, ?, ?, ?, ?, 1)'
+            'INSERT INTO tn_registrations (name, country_code, whatsapp, age, qualification, programme, intake, district, german_level, consent)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
         );
         if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
-        $stmt->bind_param('ssisss', $d['name'], $d['whatsapp'], $d['age'], $d['qualification'], $d['programme'], $d['district']);
+        $stmt->bind_param('sssisssss', $d['name'], $d['country_code'], $d['whatsapp'], $d['age'], $d['qualification'],
+            $d['programme'], $d['intake'], $d['district'], $d['german_level']);
         if (!$stmt->execute()) { $this->log('Insert failed: ' . $stmt->error); $stmt->close(); return false; }
         $id = $stmt->insert_id;
         $stmt->close();
@@ -70,22 +92,22 @@ class DataAccess {
     /** Step 2 (optional details) for an existing registration. */
     public function addDetails($id, array $d) {
         $stmt = $this->db->prepare(
-            'UPDATE tn_registrations SET email = ?, passing_year = ?, preferred_field = ?, german_level = ?,
-                    experience_or_score = ?, destination = ?, timeline = ?, details_added_at = NOW()
+            'UPDATE tn_registrations SET email = ?, passing_year = ?, preferred_field = ?,
+                    experience_or_score = ?, destination = ?, details_added_at = NOW()
              WHERE id = ?'
         );
         if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
-        $stmt->bind_param('sisssssi', $d['email'], $d['passing_year'], $d['preferred_field'], $d['german_level'],
-            $d['experience_or_score'], $d['destination'], $d['timeline'], $id);
+        $stmt->bind_param('sisssi', $d['email'], $d['passing_year'], $d['preferred_field'],
+            $d['experience_or_score'], $d['destination'], $id);
         $ok = $stmt->execute();
         if (!$ok) { $this->log('Update failed: ' . $stmt->error); }
         $stmt->close();
         return $ok;
     }
 
-    public function whatsappExists($whatsapp) {
-        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tn_registrations WHERE whatsapp = ?');
-        $stmt->bind_param('s', $whatsapp);
+    public function whatsappExists($countryCode, $whatsapp) {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM tn_registrations WHERE country_code = ? AND whatsapp = ?');
+        $stmt->bind_param('ss', $countryCode, $whatsapp);
         $stmt->execute();
         $stmt->bind_result($n);
         $stmt->fetch();

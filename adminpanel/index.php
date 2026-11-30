@@ -180,23 +180,25 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
                     <thead>
                         <tr>
                             <th>Ref</th><th>Registered</th><th>Name</th><th>WhatsApp</th><th>Age</th>
-                            <th>Qualification</th><th>Programme</th><th>District</th><th class="text-end">More</th>
+                            <th>Qualification</th><th>Programme</th><th>Intake</th><th>District</th><th>German</th><th class="text-end">More</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$rows): ?>
-                        <tr><td colspan="9" class="text-center text-muted py-5"><?php echo $isFiltered ? 'No registrations match these filters.' : 'No registrations yet.'; ?></td></tr>
+                        <tr><td colspan="11" class="text-center text-muted py-5"><?php echo $isFiltered ? 'No registrations match these filters.' : 'No registrations yet.'; ?></td></tr>
                     <?php endif; ?>
                     <?php foreach ($rows as $r): $rid = 'd' . (int) $r['id']; ?>
                         <tr>
                             <td class="ref"><?php echo e(BusinessLogic::refNo($r['id'])); ?></td>
                             <td class="text-nowrap"><?php echo e(date('d M Y', strtotime($r['created_at']))); ?><br><small class="text-muted"><?php echo e(date('h:i A', strtotime($r['created_at']))); ?></small></td>
                             <td class="fw-semibold"><?php echo e($r['name']); ?></td>
-                            <td><a class="wa" href="https://wa.me/91<?php echo e($r['whatsapp']); ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i><?php echo e($r['whatsapp']); ?></a></td>
+                            <td><a class="wa" href="<?php echo e(BusinessLogic::waLink($r)); ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i><?php echo e(BusinessLogic::phone($r)); ?></a></td>
                             <td><?php echo (int) $r['age']; ?></td>
                             <td><?php echo e($r['qualification']); ?></td>
                             <td><span class="prog"><?php echo e($r['programme']); ?></span></td>
+                            <td><?php echo e($r['intake'] ?: '—'); ?></td>
                             <td><?php echo e($r['district']); ?></td>
+                            <td><?php echo e($r['german_level'] ?: '—'); ?></td>
                             <td class="text-end">
                                 <?php if ($r['details_added_at']): ?>
                                     <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $rid; ?>" aria-expanded="false"><i class="bi bi-chevron-down"></i> Details</button>
@@ -207,15 +209,13 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
                         </tr>
                         <?php if ($r['details_added_at']): ?>
                         <tr class="collapse details-row" id="<?php echo $rid; ?>">
-                            <td colspan="9">
+                            <td colspan="11">
                                 <div class="details-grid">
                                     <div><span>Email</span><?php echo $r['email'] ? '<a href="mailto:' . e($r['email']) . '">' . e($r['email']) . '</a>' : '&mdash;'; ?></div>
                                     <div><span>Passing year</span><?php echo e($r['passing_year'] ?: '—'); ?></div>
                                     <div><span>Preferred field</span><?php echo e($r['preferred_field'] ?: '—'); ?></div>
-                                    <div><span>German language</span><?php echo e($r['german_level'] ?: '—'); ?></div>
-                                    <div><span><?php echo in_array($r['programme'], ['Nursing in Germany', 'Global Careers in Germany'], true) ? 'Experience (years)' : 'Academic %'; ?></span><?php echo e($r['experience_or_score'] ?? '—'); ?></div>
+                                    <div><span><?php echo in_array($r['programme'], array_merge(BusinessLogic::PROG_EXPERIENCE, ['Global Careers in Germany']), true) ? 'Experience (years)' : 'Academic %'; ?></span><?php echo e($r['experience_or_score'] ?? '—'); ?></div>
                                     <div><span>Destination</span><?php echo e($r['destination'] ?: '—'); ?></div>
-                                    <div><span>Timeline</span><?php echo e($r['timeline'] ?: '—'); ?></div>
                                 </div>
                             </td>
                         </tr>

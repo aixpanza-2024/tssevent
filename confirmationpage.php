@@ -15,7 +15,6 @@ if (!empty($_SESSION['tn_reg_id'])) {
 }
 $firstName = $reg ? explode(' ', trim($reg['name']))[0] : '';
 $ref = $reg ? BusinessLogic::refNo($reg['id']) : '';
-$maskedPhone = $reg ? '+91 ' . str_repeat('•', 6) . substr($reg['whatsapp'], -4) : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -42,7 +41,7 @@ $maskedPhone = $reg ? '+91 ' . str_repeat('•', 6) . substr($reg['whatsapp'], -
     <link href="assets/css/jquery.pagepiling.css" rel="stylesheet">
     <link href="assets/css/model-window.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
-    <link href="assets/css/transnational.css?v=13" rel="stylesheet">
+    <link href="assets/css/transnational.css?v=19" rel="stylesheet">
     <style>
         /* Section scrolls inside pagepiling; card is centred with auto margins so tall content never gets clipped */
         .pp-section.tn-success { background: url("assets/img/reviews_bg.jpg") center / cover no-repeat, #fff !important; height: 100vh !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
@@ -52,10 +51,6 @@ $maskedPhone = $reg ? '+91 ' . str_repeat('•', 6) . substr($reg['whatsapp'], -
         .tn-check { width: 64px; height: 64px; border-radius: 50%; background: var(--tn-green); color: #fff; display: grid; place-items: center; margin: 0 auto 18px; font-size: 32px; line-height: 1; box-shadow: 0 0 0 8px var(--tn-green-tint); animation: tnPop .5s ease-out both; }
         @keyframes tnPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .tn-ref { display: inline-block; margin: 14px 0 4px; padding: 8px 18px; border-radius: 999px; background: var(--tn-green-tint); color: var(--tn-green-dark); font-weight: 700; letter-spacing: 1px; font-size: 15px; }
-        .tn-next { text-align: left; margin: 26px 0 6px; padding: 0; counter-reset: s; }
-        .tn-next li { list-style: none; position: relative; padding: 0 0 14px 44px; color: var(--tn-muted); font-size: 15px; line-height: 1.6; }
-        .tn-next li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%; background: var(--tn-orange); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 14px; }
-        .tn-next strong { color: var(--tn-ink); }
         .tn-note { font-size: 13px; color: var(--tn-muted); margin-top: 18px !important; }
         @media (max-width: 767.98px) {
             .pp-section.tn-success { height: auto !important; min-height: 100vh; overflow: visible !important; }
@@ -96,26 +91,16 @@ include_once('header2.php');
             <img class="tn-success-logo" src="assets/img/tn/logo-240.png" alt="TransNational Global Support Services LLC">
             <div class="tn-check" aria-hidden="true">&#10003;</div>
             <span class="tn-eyebrow">REGISTRATION RECEIVED</span>
+            <h1 class="tn-h2">Thank You for Registering Your Interest!</h1>
+            <p class="tn-lead">You have taken the first step towards your global career. Our counselling team will contact you to discuss your eligibility, preferred programme and available opportunities.</p>
             <?php if ($reg): ?>
-                <h1 class="tn-h2">Thank you, <?php echo e($firstName); ?>!</h1>
-                <p class="tn-lead">Your interest in <strong><?php echo e($reg['programme']); ?></strong> has been registered with TransNational Global.</p>
                 <span class="tn-ref">Reference: <?php echo e($ref); ?></span>
-            <?php else: ?>
-                <h1 class="tn-h2">Thank you for registering!</h1>
-                <p class="tn-lead">Your interest has been registered with TransNational Global.</p>
             <?php endif; ?>
 
-            <ol class="tn-next">
-                <li><strong>We review your details.</strong> A counsellor looks at your qualification and the programme you chose.</li>
-                <li><strong>We contact you on WhatsApp</strong><?php echo $reg ? ' at ' . e($maskedPhone) : ''; ?>, usually within 1&ndash;2 working days.</li>
-                <li><strong>Free eligibility guidance.</strong> We talk you through your options, requirements and next steps.</li>
-            </ol>
-
             <div class="tn-btn-row tn-btn-row--center">
-                <a class="tn-btn" href="<?php echo e(TN_WHATSAPP_LINK); ?><?php echo $ref ? '?text=' . rawurlencode('Hi, I just registered on the TransNational website. My reference is ' . $ref . '.') : ''; ?>" target="_blank" rel="noopener">Chat with us on WhatsApp &nearr;</a>
-                <a class="tn-btn tn-btn-outline" href="index.php">Back to home</a>
+                <a class="tn-btn" href="index.php">Back to home</a>
             </div>
-            <p class="tn-note">Please keep your reference number handy when you speak to our team. Counselling team: <?php echo e(TN_WHATSAPP_DISPLAY); ?></p>
+            <?php if ($reg): ?><p class="tn-note">Please keep your reference number handy when you speak to our team.</p><?php endif; ?>
         </div>
     </div>
 </section>
@@ -133,6 +118,6 @@ include_once('header2.php');
 <script src="assets/js/jquery.pagepiling.min.js"></script>
 <script src="assets/js/contact_us.js"></script>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/transnational.js?v=5"></script>
+<script src="assets/js/transnational.js?v=8"></script>
 </body>
 </html>
