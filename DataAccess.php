@@ -31,11 +31,11 @@ class DataAccess {
             name VARCHAR(120) NOT NULL,
             country_code VARCHAR(6) NOT NULL DEFAULT '+91',
             whatsapp VARCHAR(15) NOT NULL,
-            age TINYINT UNSIGNED NOT NULL,
-            qualification VARCHAR(60) NOT NULL,
+            age TINYINT UNSIGNED NULL,
+            qualification VARCHAR(60) NULL,
             programme VARCHAR(60) NOT NULL,
             intake VARCHAR(40) NULL,
-            district VARCHAR(60) NOT NULL,
+            district VARCHAR(60) NULL,
             email VARCHAR(160) NULL,
             passing_year SMALLINT UNSIGNED NULL,
             preferred_field VARCHAR(80) NULL,
@@ -43,7 +43,7 @@ class DataAccess {
             experience_or_score VARCHAR(20) NULL,
             destination VARCHAR(60) NULL,
             timeline VARCHAR(40) NULL,
-            consent TINYINT(1) NOT NULL DEFAULT 1,
+            consent TINYINT(1) NOT NULL DEFAULT 0,
             details_added_at DATETIME NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY uq_phone (country_code, whatsapp),
@@ -61,11 +61,16 @@ class DataAccess {
         $cols = [];
         $res = $this->db->query('SHOW COLUMNS FROM tn_registrations');
         if (!$res) { return; }
-        while ($c = $res->fetch_assoc()) { $cols[$c['Field']] = true; }
+        $colsNull = [];
+        while ($c = $res->fetch_assoc()) { $cols[$c['Field']] = true; $colsNull[$c['Field']] = $c['Null']; }
 
         $alter = [];
         if (!isset($cols['country_code'])) { $alter[] = "ADD COLUMN country_code VARCHAR(6) NOT NULL DEFAULT '+91' AFTER name"; }
         if (!isset($cols['intake'])) { $alter[] = 'ADD COLUMN intake VARCHAR(40) NULL AFTER programme'; }
+        // age, qualification and district became optional
+        if (isset($cols['age']) && $colsNull['age'] === 'NO') {
+            $alter[] = 'MODIFY age TINYINT UNSIGNED NULL, MODIFY qualification VARCHAR(60) NULL, MODIFY district VARCHAR(60) NULL, MODIFY consent TINYINT(1) NOT NULL DEFAULT 0';
+        }
         $idx = $this->db->query("SHOW INDEX FROM tn_registrations WHERE Key_name = 'uq_whatsapp'");
         if ($idx && $idx->num_rows) { $alter[] = 'DROP INDEX uq_whatsapp, ADD UNIQUE KEY uq_phone (country_code, whatsapp)'; }
 
@@ -78,11 +83,11 @@ class DataAccess {
     public function createRegistration(array $d) {
         $stmt = $this->db->prepare(
             'INSERT INTO tn_registrations (name, country_code, whatsapp, age, qualification, programme, intake, district, german_level, consent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
-        $stmt->bind_param('sssisssss', $d['name'], $d['country_code'], $d['whatsapp'], $d['age'], $d['qualification'],
-            $d['programme'], $d['intake'], $d['district'], $d['german_level']);
+        $stmt->bind_param('sssisssssi', $d['name'], $d['country_code'], $d['whatsapp'], $d['age'], $d['qualification'],
+            $d['programme'], $d['intake'], $d['district'], $d['german_level'], $d['consent']);
         if (!$stmt->execute()) { $this->log('Insert failed: ' . $stmt->error); $stmt->close(); return false; }
         $id = $stmt->insert_id;
         $stmt->close();

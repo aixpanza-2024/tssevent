@@ -199,15 +199,12 @@
             return '';
         },
         age: function (v) {
-            if (!v) { return 'Please enter your age.'; }
+            if (!v) { return ''; } // optional: only checked when filled in
             var n = Number(v);
             if (!Number.isInteger(n) || n < 15 || n > 60) { return 'Age must be between 15 and 60.'; }
             return '';
         },
-        qualification: function (v) { return v ? '' : 'Please choose your qualification.'; },
         programme: function (v) { return v ? '' : 'Please choose a programme.'; },
-        district: function (v) { return v ? '' : 'Please choose your district.'; },
-        consent: function (v, el) { return el.checked ? '' : 'Please agree to be contacted.'; },
         // step 2 (optional): only checked when something is entered
         email: function (v) { return !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Enter a valid email address.'; },
         passing_year: function (v, el) {
@@ -221,7 +218,8 @@
             return n >= 0 && n <= Number(el.max) ? '' : 'Enter a number between 0 and ' + el.max + '.';
         }
     };
-    var step1Fields = ['name', 'phone', 'age', 'qualification', 'programme', 'district', 'consent'];
+    // mandatory: name, phone, programme (age is checked only if filled in)
+    var step1Fields = ['name', 'phone', 'programme', 'age'];
     var step2Fields = ['email', 'passing_year', 'extra'];
 
     function check(name) {

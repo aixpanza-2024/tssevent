@@ -8,10 +8,10 @@ require_once __DIR__ . '/DataAccess.php';
  */
 class BusinessLogic {
     // Lists below follow the client-approved form content (TransNational_Registration_Client_Approval_Updated.pdf)
-    const PROGRAMMES = ['Career Guidance & Counselling', 'Career Opportunities in Germany', 'Engineering', 'Germany Ausbildung – Vocational Training', 'Hospitality', 'Informatics / Information Technology', 'International Higher Education', 'Nursing in Germany'];
-    const PROG_AUSBILDUNG = 'Germany Ausbildung – Vocational Training';
+    const PROGRAMMES = ['Germany Ausbildung', 'Career Opportunities in Germany / Vacancy', 'International Higher Education (Study Abroad)'];
+    const PROG_AUSBILDUNG = 'Germany Ausbildung';
     // programmes where step 2 asks for work experience instead of academic %
-    const PROG_EXPERIENCE = ['Nursing in Germany', 'Career Opportunities in Germany', 'Engineering', 'Hospitality', 'Informatics / Information Technology'];
+    const PROG_EXPERIENCE = ['Career Opportunities in Germany / Vacancy'];
     const QUALIFICATIONS = ['B.Sc. Nursing', "Bachelor's Degree", 'Class 10 / SSLC', 'Class 12 / Plus Two', 'Diploma', 'GNM Nursing', 'ITI', "Master's Degree", 'Other'];
     const INTAKES = ['March 2027', 'September 2027', 'Flexible / Open to Other Intakes'];
     const DISTRICTS = ['Outside Kerala', 'Alappuzha', 'Ernakulam', 'Idukki', 'Kannur', 'Kasaragod', 'Kollam', 'Kottayam', 'Kozhikode', 'Malappuram', 'Palakkad', 'Pathanamthitta', 'Thiruvananthapuram', 'Thrissur', 'Wayanad'];
@@ -68,22 +68,22 @@ class BusinessLogic {
         $phone = ltrim(preg_replace('/\D/', '', $in['phone'] ?? ''), '0');
         $codeDigits = substr($code, 1);
         if (strlen($phone) > 10 && strpos($phone, $codeDigits) === 0) { $phone = substr($phone, strlen($codeDigits)); } // code typed twice
-        $age = filter_var($in['age'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 15, 'max_range' => 60]]);
-        $qual = self::pick($in['qualification'] ?? '', self::QUALIFICATIONS);
+        // Mandatory: name, WhatsApp number, programme. Everything else is optional.
         $prog = self::pick($in['programme'] ?? '', self::PROGRAMMES);
-        $dist = self::pick($in['district'] ?? '', self::DISTRICTS);
-        $intake = self::pick($in['intake'] ?? '', self::INTAKES);          // optional
-        $german = self::pick($in['language'] ?? '', self::GERMAN_LEVELS);  // optional
+        $ageRaw = trim((string) ($in['age'] ?? ''));
+        $age = $ageRaw === '' ? null : filter_var($ageRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 15, 'max_range' => 60]]);
+        $qual = self::pick($in['qualification'] ?? '', self::QUALIFICATIONS);   // optional
+        $dist = self::pick($in['district'] ?? '', self::DISTRICTS);             // optional
+        $intake = self::pick($in['intake'] ?? '', self::INTAKES);               // optional
+        $german = self::pick($in['language'] ?? '', self::GERMAN_LEVELS);       // optional
+        $consent = empty($in['consent']) ? 0 : 1;                               // optional
 
         if (mb_strlen($name) < 2) { $e['name'] = 'Please enter your full name.'; }
         if ($code === '+91' ? !preg_match('/^[6-9][0-9]{9}$/', $phone) : !preg_match('/^[0-9]{6,14}$/', $phone)) {
             $e['phone'] = $code === '+91' ? 'Enter a valid 10-digit Indian mobile number.' : 'Enter a valid mobile number (6 to 14 digits, without the country code).';
         }
-        if ($age === false) { $e['age'] = 'Age must be between 15 and 60.'; }
-        if (!$qual) { $e['qualification'] = 'Please choose your qualification.'; }
         if (!$prog) { $e['programme'] = 'Please choose a programme.'; }
-        if (!$dist) { $e['district'] = 'Please choose your district.'; }
-        if (empty($in['consent'])) { $e['consent'] = 'Please agree to be contacted.'; }
+        if ($age === false) { $e['age'] = 'Age must be between 15 and 60.'; } // only checked when filled in
         if ($e) { return ['ok' => false, 'errors' => $e]; }
 
         if ($this->dataAccess->whatsappExists($code, $phone)) {
@@ -93,7 +93,7 @@ class BusinessLogic {
         $id = $this->dataAccess->createRegistration([
             'name' => $name, 'country_code' => $code, 'whatsapp' => $phone, 'age' => $age,
             'qualification' => $qual, 'programme' => $prog, 'intake' => $intake, 'district' => $dist,
-            'german_level' => $german,
+            'german_level' => $german, 'consent' => $consent,
         ]);
         if (!$id) { return ['ok' => false, 'errors' => ['form' => 'Something went wrong. Please try again in a moment.']]; }
 

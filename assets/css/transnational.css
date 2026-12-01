@@ -444,3 +444,6 @@ a:active, a:hover { color: var(--tn-orange-text); }
 @keyframes tnArrowBobUp { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .tn-page-arrow { animation: none; } }
 @media (max-width: 767.98px) { .tn-page-arrow { right: 14px; bottom: 14px; width: 42px; height: 42px; } }
+
+/* hero description: 14px (beats the theme's ".slider-area p { font-size: 18px }") */
+.slider-area.tn-hero p.tn-hero-lead { font-size: 14px; line-height: 1.6; }

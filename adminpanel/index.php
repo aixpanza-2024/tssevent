@@ -193,11 +193,11 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
                             <td class="text-nowrap"><?php echo e(date('d M Y', strtotime($r['created_at']))); ?><br><small class="text-muted"><?php echo e(date('h:i A', strtotime($r['created_at']))); ?></small></td>
                             <td class="fw-semibold"><?php echo e($r['name']); ?></td>
                             <td><a class="wa" href="<?php echo e(BusinessLogic::waLink($r)); ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i><?php echo e(BusinessLogic::phone($r)); ?></a></td>
-                            <td><?php echo (int) $r['age']; ?></td>
-                            <td><?php echo e($r['qualification']); ?></td>
+                            <td><?php echo $r['age'] !== null ? (int) $r['age'] : '—'; ?></td>
+                            <td><?php echo e($r['qualification'] ?: '—'); ?></td>
                             <td><span class="prog"><?php echo e($r['programme']); ?></span></td>
                             <td><?php echo e($r['intake'] ?: '—'); ?></td>
-                            <td><?php echo e($r['district']); ?></td>
+                            <td><?php echo e($r['district'] ?: '—'); ?></td>
                             <td><?php echo e($r['german_level'] ?: '—'); ?></td>
                             <td class="text-end">
                                 <?php if ($r['details_added_at']): ?>

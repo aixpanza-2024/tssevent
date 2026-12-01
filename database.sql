@@ -5,15 +5,15 @@
 
 CREATE TABLE IF NOT EXISTS tn_registrations (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    -- Step 1 (required)
+    -- Step 1 (required: name, whatsapp, programme)
     name VARCHAR(120) NOT NULL,
     country_code VARCHAR(6) NOT NULL DEFAULT '+91',
     whatsapp VARCHAR(15) NOT NULL,
-    age TINYINT UNSIGNED NOT NULL,
-    qualification VARCHAR(60) NOT NULL,
+    age TINYINT UNSIGNED NULL,
+    qualification VARCHAR(60) NULL,
     programme VARCHAR(60) NOT NULL,
     intake VARCHAR(40) NULL,
-    district VARCHAR(60) NOT NULL,
+    district VARCHAR(60) NULL,
     german_level VARCHAR(40) NULL,
     -- Step 2 (optional details)
     email VARCHAR(160) NULL,
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS tn_registrations (
     experience_or_score VARCHAR(20) NULL,
     destination VARCHAR(60) NULL,
     timeline VARCHAR(40) NULL,
-    consent TINYINT(1) NOT NULL DEFAULT 1,
+    consent TINYINT(1) NOT NULL DEFAULT 0,
     details_added_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_phone (country_code, whatsapp),
