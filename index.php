@@ -133,7 +133,7 @@ include_once('header.php');
                     <p class="tn-hero-lead">Discover your eligibility for international education, vocational training and career opportunities. Complete the form, and our expert counsellors will guide you towards the right opportunity.</p>
                     <div class="tn-poster-frame">
                         <?php foreach ($programmes as $i => $p): ?>
-                            <img class="tn-poster<?php echo $i === 0 ? ' is-active' : ''; ?>" src="assets/img/tn/<?php echo e($p['poster']); ?>"
+                            <img class="tn-poster<?php echo $i === 0 ? ' is-active' : ''; ?>" src="assets/img/tn/<?php echo e($p['poster']); ?>?v=2"
                                  alt="<?php echo e($p['title']); ?> poster" data-programme="<?php echo e($p['choose']); ?>"
                                  <?php echo $i === 0 ? '' : 'loading="lazy"'; ?>>
                         <?php endforeach; ?>
