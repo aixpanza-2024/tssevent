@@ -205,6 +205,7 @@
             return '';
         },
         programme: function (v) { return v ? '' : 'Please choose a programme.'; },
+        consent: function (v, el) { return el.checked ? '' : 'Please tick the consent box to continue.'; },
         // step 2 (optional): only checked when something is entered
         email: function (v) { return !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Enter a valid email address.'; },
         passing_year: function (v, el) {
@@ -218,8 +219,8 @@
             return n >= 0 && n <= Number(el.max) ? '' : 'Enter a number between 0 and ' + el.max + '.';
         }
     };
-    // mandatory: name, phone, programme (age is checked only if filled in)
-    var step1Fields = ['name', 'phone', 'programme', 'age'];
+    // mandatory: name, phone, programme, consent (age is checked only if filled in)
+    var step1Fields = ['name', 'phone', 'programme', 'age', 'consent'];
     var step2Fields = ['email', 'passing_year', 'extra'];
 
     function check(name) {
@@ -242,7 +243,7 @@
     });
     form.addEventListener('input', function (e) {
         var n = e.target.name;
-        if (n && rules[n] && e.target.classList.contains('is-invalid')) { check(n); }
+        if (n && rules[n] && (e.target.classList.contains('is-invalid') || e.target.type === 'checkbox')) { check(n); }
     });
     // name: letters only as they type
     f('name').addEventListener('input', function () {

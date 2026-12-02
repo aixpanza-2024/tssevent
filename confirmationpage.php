@@ -41,7 +41,7 @@ $ref = $reg ? BusinessLogic::refNo($reg['id']) : '';
     <link href="assets/css/jquery.pagepiling.css" rel="stylesheet">
     <link href="assets/css/model-window.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
-    <link href="assets/css/transnational.css?v=20" rel="stylesheet">
+    <link href="assets/css/transnational.css?v=21" rel="stylesheet">
     <style>
         /* Section scrolls inside pagepiling; card is centred with auto margins so tall content never gets clipped */
         .pp-section.tn-success { background: url("assets/img/reviews_bg.jpg") center / cover no-repeat, #fff !important; height: 100vh !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
@@ -51,6 +51,7 @@ $ref = $reg ? BusinessLogic::refNo($reg['id']) : '';
         .tn-check { width: 64px; height: 64px; border-radius: 50%; background: var(--tn-green); color: #fff; display: grid; place-items: center; margin: 0 auto 18px; font-size: 32px; line-height: 1; box-shadow: 0 0 0 8px var(--tn-green-tint); animation: tnPop .5s ease-out both; }
         @keyframes tnPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .tn-ref { display: inline-block; margin: 14px 0 4px; padding: 8px 18px; border-radius: 999px; background: var(--tn-green-tint); color: var(--tn-green-dark); font-weight: 700; letter-spacing: 1px; font-size: 15px; }
+        .tn-closing { font-weight: 700; font-style: italic; color: var(--tn-green-dark); margin: 14px 0 0 !important; }
         .tn-note { font-size: 13px; color: var(--tn-muted); margin-top: 18px !important; }
         @media (max-width: 767.98px) {
             .pp-section.tn-success { height: auto !important; min-height: 100vh; overflow: visible !important; }
@@ -90,9 +91,10 @@ include_once('header2.php');
         <div class="tn-success-card">
             <img class="tn-success-logo" src="assets/img/tn/logo-240.png" alt="TransNational Global Support Services LLC">
             <div class="tn-check" aria-hidden="true">&#10003;</div>
-            <span class="tn-eyebrow">REGISTRATION RECEIVED</span>
-            <h1 class="tn-h2">Thank You for Registering Your Interest!</h1>
-            <p class="tn-lead">You have taken the first step towards your global career. Our counselling team will contact you to discuss your eligibility, preferred programme and available opportunities.</p>
+            <span class="tn-eyebrow">&#10003; REGISTRATION SUCCESSFUL</span>
+            <h1 class="tn-h2">Your Global Career Journey Starts Here!</h1>
+            <p class="tn-lead">Thank you for expressing your interest in TransNational Global.<br>Our counselling team will contact you shortly to discuss your eligibility, preferred programme and available international career opportunities.</p>
+            <p class="tn-closing">We look forward to guiding you towards your next big opportunity!</p>
             <?php if ($reg): ?>
                 <span class="tn-ref">Reference: <?php echo e($ref); ?></span>
             <?php endif; ?>
@@ -118,6 +120,6 @@ include_once('header2.php');
 <script src="assets/js/jquery.pagepiling.min.js"></script>
 <script src="assets/js/contact_us.js"></script>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/transnational.js?v=9"></script>
+<script src="assets/js/transnational.js?v=10"></script>
 </body>
 </html>

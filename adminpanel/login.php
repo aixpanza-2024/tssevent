@@ -18,6 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!hash_equals(tn_admin_csrf(), (string) ($_POST['csrf'] ?? ''))) {
         $error = 'Your session expired. Please try again.';
+    } elseif (!defined('TN_ADMIN_PASS_HASH') || password_get_info(TN_ADMIN_PASS_HASH)['algo'] === null || password_get_info(TN_ADMIN_PASS_HASH)['algo'] === 0) {
+        // config.php on this server has no valid hash (placeholder left in, or hash broken by double quotes)
+        $error = 'Admin password is not set up correctly in config.php on this server.';
     } elseif ($lockSeconds > 0) {
         $error = 'Too many failed attempts. Try again in ' . ceil($lockSeconds / 60) . ' minute(s).';
     } elseif (hash_equals(TN_ADMIN_USER, $user) && password_verify($pass, TN_ADMIN_PASS_HASH)) {

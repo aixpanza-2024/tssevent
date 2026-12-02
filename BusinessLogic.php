@@ -76,13 +76,14 @@ class BusinessLogic {
         $dist = self::pick($in['district'] ?? '', self::DISTRICTS);             // optional
         $intake = self::pick($in['intake'] ?? '', self::INTAKES);               // optional
         $german = self::pick($in['language'] ?? '', self::GERMAN_LEVELS);       // optional
-        $consent = empty($in['consent']) ? 0 : 1;                               // optional
+        $consent = empty($in['consent']) ? 0 : 1;                               // mandatory
 
         if (mb_strlen($name) < 2) { $e['name'] = 'Please enter your full name.'; }
         if ($code === '+91' ? !preg_match('/^[6-9][0-9]{9}$/', $phone) : !preg_match('/^[0-9]{6,14}$/', $phone)) {
             $e['phone'] = $code === '+91' ? 'Enter a valid 10-digit Indian mobile number.' : 'Enter a valid mobile number (6 to 14 digits, without the country code).';
         }
         if (!$prog) { $e['programme'] = 'Please choose a programme.'; }
+        if (!$consent) { $e['consent'] = 'Please tick the consent box to continue.'; }
         if ($age === false) { $e['age'] = 'Age must be between 15 and 60.'; } // only checked when filled in
         if ($e) { return ['ok' => false, 'errors' => $e]; }
 

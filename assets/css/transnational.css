@@ -447,3 +447,6 @@ a:active, a:hover { color: var(--tn-orange-text); }
 
 /* hero description: 14px (beats the theme's ".slider-area p { font-size: 18px }") */
 .slider-area.tn-hero p.tn-hero-lead { font-size: 14px; line-height: 1.6; }
+
+/* required-field asterisk */
+.tn-req { color: #d32f2f; font-weight: 700; }

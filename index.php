@@ -93,7 +93,7 @@ $programmes = [
     <link href="assets/css/model-window.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
     <!-- TransNational theme (logo colours) + the three sections -->
-    <link href="assets/css/transnational.css?v=20" rel="stylesheet">
+    <link href="assets/css/transnational.css?v=21" rel="stylesheet">
 </head>
 
 <body data-spy="scroll" data-target=".navbar" data-offset="90">
@@ -165,9 +165,9 @@ include_once('header.php');
                         <!-- Step 1: required (+ two optional fields) -->
                         <div class="tn-step" data-step="1">
                             <div class="tn-fields">
-                                <label><span class="tn-lbl">Full Name *<?php echo tip('Your full name as on your passport or Aadhaar card, e.g. Anu Joseph.'); ?></span><input type="text" name="name" placeholder="Enter your full name" autocomplete="name" maxlength="120" required><small class="tn-err" data-for="name"></small></label>
+                                <label><span class="tn-lbl">Full Name <span class="tn-req">*</span><?php echo tip('Your full name as on your passport or Aadhaar card, e.g. Anu Joseph.'); ?></span><input type="text" name="name" placeholder="Enter your full name" autocomplete="name" maxlength="120" required><small class="tn-err" data-for="name"></small></label>
                                 <div class="tn-field">
-                                    <span class="tn-lbl"><label for="tnPhone">WhatsApp Number *</label><?php echo tip('Choose your country code, then enter your WhatsApp number without the code or a leading 0, e.g. 9012345678 for India. Our counsellor will contact you on this number.'); ?></span>
+                                    <span class="tn-lbl"><label for="tnPhone">WhatsApp Number <span class="tn-req">*</span></label><?php echo tip('Choose your country code, then enter your WhatsApp number without the code or a leading 0, e.g. 9012345678 for India. Our counsellor will contact you on this number.'); ?></span>
                                     <div class="tn-phone">
                                         <span class="tn-cc"><span class="tn-cc-val" aria-hidden="true">+91</span><select name="country_code" aria-label="Country code"><?php foreach (BusinessLogic::COUNTRY_CODES as $code => $country): ?><option value="<?php echo e($code); ?>"><?php echo e($country . ' (' . $code . ')'); ?></option><?php endforeach; ?></select></span>
                                         <input type="tel" id="tnPhone" name="phone" placeholder="Enter your mobile number" inputmode="numeric" maxlength="10" autocomplete="tel-national" required>
@@ -177,15 +177,15 @@ include_once('header.php');
                                 <label><span class="tn-lbl">Age<?php echo tip('Your current age in years. Must be between 15 and 60.'); ?></span><input type="number" name="age" placeholder="Enter your age" min="15" max="60"><small class="tn-err" data-for="age"></small></label>
                                 <label><span class="tn-lbl">District of Residence<?php echo tip('The district in the address on your passport. Choose Outside Kerala if your passport address is outside Kerala.'); ?></span><select name="district"><?php echo options(BusinessLogic::DISTRICTS); ?></select><small class="tn-err" data-for="district"></small></label>
                                 <label><span class="tn-lbl">Highest Educational<br><span class="tn-nowrap">Qualification<?php echo tip('The highest course you have completed. If you are still studying, choose the last one you finished.'); ?></span></span><select name="qualification"><?php echo options(BusinessLogic::QUALIFICATIONS); ?></select><small class="tn-err" data-for="qualification"></small></label>
-                                <label><span class="tn-lbl">Preferred Programme /<br><span class="tn-nowrap">Career Path *<?php echo tip('The pathway you want to know about.'); ?></span></span><select name="programme" required><?php echo options(BusinessLogic::PROGRAMMES); ?></select><small class="tn-err" data-for="programme"></small></label>
+                                <label><span class="tn-lbl">Preferred Programme /<br><span class="tn-nowrap">Career Path <span class="tn-req">*</span><?php echo tip('The pathway you want to know about.'); ?></span></span><select name="programme" required><?php echo options(BusinessLogic::PROGRAMMES); ?></select><small class="tn-err" data-for="programme"></small></label>
                                 <label><span class="tn-lbl">Preferred Intake<?php echo tip('Optional. When you would like to start. Choose Flexible if you are open to other intakes.'); ?></span><select name="intake"><?php echo options(BusinessLogic::INTAKES); ?></select><small class="tn-err" data-for="intake"></small></label>
                                 <label><span class="tn-lbl">German Language Proficiency<?php echo tip('Optional. Your current German level. Choose Not Started if you have not begun learning yet.'); ?></span><select name="language"><?php echo options(BusinessLogic::GERMAN_LEVELS); ?></select><small class="tn-err" data-for="language"></small></label>
                             </div>
-                            <label class="tn-consent"><input type="checkbox" name="consent" value="1"> <span>I consent to being contacted by TransNational Global regarding my enquiry, eligibility assessment and relevant programme opportunities.</span></label>
+                            <label class="tn-consent"><input type="checkbox" name="consent" value="1" required> <span>I consent to being contacted by TransNational Global regarding my enquiry, eligibility assessment and relevant programme opportunities. <span class="tn-req">*</span></span></label>
                             <small class="tn-err" data-for="consent"></small>
                             <p class="tn-privacy">Your personal information will be handled in accordance with our Privacy Policy.</p>
                             <button type="submit" class="tn-btn tn-btn-block" id="tnSubmit">Check My Eligibility &rarr;</button>
-                            <p class="tn-mandatory">* Mandatory field</p>
+                            <p class="tn-mandatory"><span class="tn-req">*</span> Mandatory field</p>
                         </div>
 
                         <!-- Step 2: optional, saved to the same registration -->
@@ -270,6 +270,6 @@ include_once('header.php');
 <script src="assets/js/jquery.pagepiling.min.js"></script>
 <script src="assets/js/contact_us.js"></script>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/transnational.js?v=9"></script>
+<script src="assets/js/transnational.js?v=10"></script>
 </body>
 </html>
