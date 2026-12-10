@@ -23,9 +23,14 @@ CREATE TABLE IF NOT EXISTS tn_registrations (
     destination VARCHAR(60) NULL,
     timeline VARCHAR(40) NULL,
     consent TINYINT(1) NOT NULL DEFAULT 0,
+    -- Admin lead tracking
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    remark TEXT NULL,
+    status_updated_at DATETIME NULL,
     details_added_at DATETIME NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_phone (country_code, whatsapp),
     KEY idx_programme (programme),
+    KEY idx_status (status),
     KEY idx_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

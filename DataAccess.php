@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/config.php';
 
+// All times are India time (IST), whatever timezone the hosting server uses.
+// To change, set TN_TIMEZONE / TN_DB_OFFSET in config.php.
+if (!defined('TN_TIMEZONE')) define('TN_TIMEZONE', 'Asia/Kolkata');
+if (!defined('TN_DB_OFFSET')) define('TN_DB_OFFSET', '+05:30');
+date_default_timezone_set(TN_TIMEZONE);
+
 /**
  * Database layer for the TransNational "Register Your Interest" form.
  * Every query is a prepared statement. The table is created on first
@@ -17,6 +23,7 @@ class DataAccess {
             throw new Exception('Database connection failed');
         }
         $this->db->set_charset('utf8mb4');
+        $this->db->query("SET time_zone = '" . $this->db->real_escape_string(TN_DB_OFFSET) . "'"); // NOW() / CURRENT_TIMESTAMP in IST
         $this->ensureTable();
     }
 
@@ -44,10 +51,14 @@ class DataAccess {
             destination VARCHAR(60) NULL,
             timeline VARCHAR(40) NULL,
             consent TINYINT(1) NOT NULL DEFAULT 0,
+            status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+            remark TEXT NULL,
+            status_updated_at DATETIME NULL,
             details_added_at DATETIME NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY uq_phone (country_code, whatsapp),
             KEY idx_programme (programme),
+            KEY idx_status (status),
             KEY idx_created (created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         if (!$this->db->query($sql)) {
@@ -70,6 +81,10 @@ class DataAccess {
         // age, qualification and district became optional
         if (isset($cols['age']) && $colsNull['age'] === 'NO') {
             $alter[] = 'MODIFY age TINYINT UNSIGNED NULL, MODIFY qualification VARCHAR(60) NULL, MODIFY district VARCHAR(60) NULL, MODIFY consent TINYINT(1) NOT NULL DEFAULT 0';
+        }
+        // admin lead tracking: status + remark
+        if (!isset($cols['status'])) {
+            $alter[] = "ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'Pending' AFTER consent, ADD COLUMN remark TEXT NULL AFTER status, ADD COLUMN status_updated_at DATETIME NULL AFTER remark, ADD KEY idx_status (status)";
         }
         $idx = $this->db->query("SHOW INDEX FROM tn_registrations WHERE Key_name = 'uq_whatsapp'");
         if ($idx && $idx->num_rows) { $alter[] = 'DROP INDEX uq_whatsapp, ADD UNIQUE KEY uq_phone (country_code, whatsapp)'; }
@@ -110,6 +125,17 @@ class DataAccess {
         return $ok;
     }
 
+    /** Admin: set a lead's status and remark. */
+    public function updateLead($id, $status, $remark) {
+        $stmt = $this->db->prepare('UPDATE tn_registrations SET status = ?, remark = ?, status_updated_at = NOW() WHERE id = ?');
+        if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
+        $stmt->bind_param('ssi', $status, $remark, $id);
+        $ok = $stmt->execute() && $stmt->affected_rows >= 0;
+        if (!$ok) { $this->log('Lead update failed: ' . $stmt->error); }
+        $stmt->close();
+        return $ok;
+    }
+
     public function whatsappExists($countryCode, $whatsapp) {
         $stmt = $this->db->prepare('SELECT COUNT(*) FROM tn_registrations WHERE country_code = ? AND whatsapp = ?');
         $stmt->bind_param('ss', $countryCode, $whatsapp);
@@ -135,12 +161,12 @@ class DataAccess {
         $types = '';
         $params = [];
         if (!empty($f['q'])) {
-            $where[] = '(name LIKE ? OR whatsapp LIKE ? OR email LIKE ?)';
+            $where[] = '(name LIKE ? OR whatsapp LIKE ? OR email LIKE ? OR remark LIKE ?)';
             $like = '%' . $f['q'] . '%';
-            $types .= 'sss';
-            array_push($params, $like, $like, $like);
+            $types .= 'ssss';
+            array_push($params, $like, $like, $like, $like);
         }
-        foreach (['programme', 'district', 'qualification'] as $col) {
+        foreach (['programme', 'district', 'qualification', 'status'] as $col) {
             if (!empty($f[$col])) {
                 $where[] = "$col = ?";
                 $types .= 's';
@@ -180,7 +206,7 @@ class DataAccess {
 
     /** Totals for the dashboard cards. */
     public function stats() {
-        $out = ['total' => 0, 'today' => 0, 'week' => 0, 'with_details' => 0, 'by_programme' => []];
+        $out = ['total' => 0, 'today' => 0, 'week' => 0, 'with_details' => 0, 'by_programme' => [], 'by_status' => []];
         $r = $this->db->query("SELECT COUNT(*) total,
                 SUM(DATE(created_at) = CURDATE()) today,
                 SUM(created_at >= NOW() - INTERVAL 7 DAY) week,
@@ -189,6 +215,8 @@ class DataAccess {
         foreach (['total', 'today', 'week', 'with_details'] as $k) { $out[$k] = (int) $r[$k]; }
         $res = $this->db->query('SELECT programme, COUNT(*) n FROM tn_registrations GROUP BY programme');
         while ($row = $res->fetch_assoc()) { $out['by_programme'][$row['programme']] = (int) $row['n']; }
+        $res = $this->db->query('SELECT status, COUNT(*) n FROM tn_registrations GROUP BY status');
+        while ($row = $res->fetch_assoc()) { $out['by_status'][$row['status']] = (int) $row['n']; }
         return $out;
     }
 

@@ -15,6 +15,24 @@ try {
     exit('Database connection failed. Check the DB_* settings in config.php.');
 }
 
+// Save a lead's status + remark, then go back to the same list (filters/page kept)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_lead') {
+    if (!hash_equals(tn_admin_csrf(), (string) ($_POST['csrf'] ?? ''))) {
+        $result = 'Your session expired. Please try again.';
+    } else {
+        $result = $logic->updateLead((int) ($_POST['id'] ?? 0), $_POST);
+    }
+    $_SESSION['tn_flash'] = $result === true
+        ? ['type' => 'success', 'msg' => BusinessLogic::refNo((int) $_POST['id']) . ' updated.']
+        : ['type' => 'danger', 'msg' => $result];
+    parse_str((string) ($_POST['return'] ?? ''), $back); // rebuilt, so it can only point at this page
+    $back = array_intersect_key($back, array_flip(['q', 'programme', 'district', 'qualification', 'status', 'page']));
+    header('Location: index.php' . ($back ? '?' . http_build_query($back) : '') . '#r' . (int) ($_POST['id'] ?? 0));
+    exit;
+}
+$flash = $_SESSION['tn_flash'] ?? null;
+unset($_SESSION['tn_flash']);
+
 // CSV export (respects the current filters)
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
@@ -38,6 +56,11 @@ function url(array $changes) {
     return '?' . http_build_query($q);
 }
 function sel($value, $current) { return $value === $current ? ' selected' : ''; }
+// badge colour per lead status
+function statusClass($s) {
+    $map = ['Pending' => 'st-pending', 'Contacted' => 'st-contacted', 'Follow Up' => 'st-follow', 'Confirmed' => 'st-confirmed', 'Not Interested' => 'st-notint', 'Rejected' => 'st-rejected'];
+    return $map[$s] ?? 'st-pending';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -84,6 +107,17 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
         .details-row td { background: #fafcf9 !important; }
         .details-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 24px; padding: 6px 4px; }
         .details-grid span { display: block; font-size: 11px; color: #74827a; text-transform: uppercase; letter-spacing: .4px; }
+        .status { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .st-pending { background: #fff3e6; color: #a6530a; }
+        .st-contacted { background: #e7f0fd; color: #1d4f9c; }
+        .st-follow { background: #fdf5d8; color: #7a5d00; }
+        .st-confirmed { background: #e3f4dd; color: #0b5a00; }
+        .st-notint { background: #eceff1; color: #4a5560; }
+        .st-rejected { background: #fde8e7; color: #a32019; }
+        .chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .remark { max-width: 230px; margin-top: 4px; font-size: 12.5px; color: #4f5d54; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .remark-full { white-space: pre-line; }
+        tr:target td { background: #fffbea !important; }
         .pagination .page-link { color: var(--tn-green); }
         .pagination .active .page-link { background: var(--tn-green); border-color: var(--tn-green); color: #fff; }
         @media (max-width: 991.98px) {
@@ -118,6 +152,13 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
             </a>
         </div>
 
+        <?php if ($flash): ?>
+            <div class="alert alert-<?php echo e($flash['type']); ?> alert-dismissible fade show" role="alert">
+                <?php echo e($flash['msg']); ?>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        <?php endif; ?>
+
         <!-- Stats -->
         <div class="row g-3 mb-3">
             <div class="col-6 col-xl-3"><div class="stat"><div class="label">Total registrations</div><div class="num"><?php echo $stats['total']; ?></div></div></div>
@@ -134,35 +175,50 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
             <?php endforeach; ?>
         </div>
 
+        <!-- By status -->
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a class="chip<?php echo $filters['status'] === '' ? ' active' : ''; ?>" href="<?php echo e(url(['status' => null, 'page' => null])); ?>">All statuses <b><?php echo $stats['total']; ?></b></a>
+            <?php foreach (BusinessLogic::STATUSES as $s): ?>
+                <a class="chip<?php echo $filters['status'] === $s ? ' active' : ''; ?>" href="<?php echo e(url(['status' => $s, 'page' => null])); ?>"><span class="status <?php echo statusClass($s); ?>"><?php echo e($s); ?></span> <b><?php echo (int) ($stats['by_status'][$s] ?? 0); ?></b></a>
+            <?php endforeach; ?>
+        </div>
+
         <!-- Filters -->
         <form class="panel p-3 mb-3" method="get">
             <div class="row g-2 align-items-end">
-                <div class="col-12 col-lg-4">
+                <div class="col-12 col-lg-3">
                     <label class="form-label small fw-semibold mb-1">Search</label>
-                    <input class="form-control" type="search" name="q" value="<?php echo e($filters['q']); ?>" placeholder="Name, WhatsApp or email">
+                    <input class="form-control" type="search" name="q" value="<?php echo e($filters['q']); ?>" placeholder="Name, WhatsApp, email or remark">
                 </div>
-                <div class="col-6 col-lg-2">
+                <div class="col-6 col-lg">
+                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <select class="form-select" name="status">
+                        <option value="">All</option>
+                        <?php foreach (BusinessLogic::STATUSES as $o): ?><option<?php echo sel($o, $filters['status']); ?>><?php echo e($o); ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-6 col-lg">
                     <label class="form-label small fw-semibold mb-1">Programme</label>
                     <select class="form-select" name="programme">
                         <option value="">All</option>
                         <?php foreach (BusinessLogic::PROGRAMMES as $o): ?><option<?php echo sel($o, $filters['programme']); ?>><?php echo e($o); ?></option><?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-6 col-lg-2">
+                <div class="col-6 col-lg">
                     <label class="form-label small fw-semibold mb-1">District</label>
                     <select class="form-select" name="district">
                         <option value="">All</option>
                         <?php foreach (BusinessLogic::DISTRICTS as $o): ?><option<?php echo sel($o, $filters['district']); ?>><?php echo e($o); ?></option><?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-6 col-lg-2">
+                <div class="col-6 col-lg">
                     <label class="form-label small fw-semibold mb-1">Qualification</label>
                     <select class="form-select" name="qualification">
                         <option value="">All</option>
                         <?php foreach (BusinessLogic::QUALIFICATIONS as $o): ?><option<?php echo sel($o, $filters['qualification']); ?>><?php echo e($o); ?></option><?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-6 col-lg-2 d-flex gap-2">
+                <div class="col-12 col-lg-auto d-flex gap-2">
                     <button class="btn btn-tn flex-grow-1" type="submit"><i class="bi bi-funnel me-1"></i>Filter</button>
                     <?php if ($isFiltered): ?><a class="btn btn-outline-secondary" href="index.php" title="Clear filters"><i class="bi bi-x-lg"></i></a><?php endif; ?>
                 </div>
@@ -179,37 +235,43 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Ref</th><th>Registered</th><th>Name</th><th>WhatsApp</th><th>Age</th>
-                            <th>Qualification</th><th>Programme</th><th>Intake</th><th>District</th><th>German</th><th class="text-end">More</th>
+                            <th>Ref</th><th>Registered</th><th>Name</th><th>WhatsApp</th><th style="min-width:200px">Status &amp; remark</th><th>Age</th>
+                            <th>Qualification</th><th>Programme</th><th>Intake</th><th>District</th><th>German</th><th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$rows): ?>
-                        <tr><td colspan="11" class="text-center text-muted py-5"><?php echo $isFiltered ? 'No registrations match these filters.' : 'No registrations yet.'; ?></td></tr>
+                        <tr><td colspan="12" class="text-center text-muted py-5"><?php echo $isFiltered ? 'No registrations match these filters.' : 'No registrations yet.'; ?></td></tr>
                     <?php endif; ?>
-                    <?php foreach ($rows as $r): $rid = 'd' . (int) $r['id']; ?>
-                        <tr>
+                    <?php foreach ($rows as $r): $rid = 'd' . (int) $r['id']; $st = $r['status'] ?? 'Pending'; ?>
+                        <tr id="r<?php echo (int) $r['id']; ?>">
                             <td class="ref"><?php echo e(BusinessLogic::refNo($r['id'])); ?></td>
                             <td class="text-nowrap"><?php echo e(date('d M Y', strtotime($r['created_at']))); ?><br><small class="text-muted"><?php echo e(date('h:i A', strtotime($r['created_at']))); ?></small></td>
                             <td class="fw-semibold"><?php echo e($r['name']); ?></td>
                             <td><a class="wa" href="<?php echo e(BusinessLogic::waLink($r)); ?>" target="_blank" rel="noopener"><i class="bi bi-whatsapp me-1"></i><?php echo e(BusinessLogic::phone($r)); ?></a></td>
+                            <td>
+                                <span class="status <?php echo statusClass($st); ?>"><?php echo e($st); ?></span>
+                                <?php if ($r['remark'] !== null && $r['remark'] !== ''): ?><span class="remark" title="<?php echo e($r['remark']); ?>"><?php echo e($r['remark']); ?></span><?php endif; ?>
+                                <?php if ($r['status_updated_at']): ?><small class="text-muted d-block">Updated <?php echo e(date('d M, h:i A', strtotime($r['status_updated_at']))); ?></small><?php endif; ?>
+                            </td>
                             <td><?php echo $r['age'] !== null ? (int) $r['age'] : '—'; ?></td>
                             <td><?php echo e($r['qualification'] ?: '—'); ?></td>
                             <td><span class="prog"><?php echo e($r['programme']); ?></span></td>
                             <td><?php echo e($r['intake'] ?: '—'); ?></td>
                             <td><?php echo e($r['district'] ?: '—'); ?></td>
                             <td><?php echo e($r['german_level'] ?: '—'); ?></td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
+                                <button class="btn btn-sm btn-tn js-update" type="button" data-bs-toggle="modal" data-bs-target="#leadModal"
+                                    data-id="<?php echo (int) $r['id']; ?>" data-ref="<?php echo e(BusinessLogic::refNo($r['id'])); ?>" data-name="<?php echo e($r['name']); ?>"
+                                    data-status="<?php echo e($st); ?>" data-remark="<?php echo e($r['remark'] ?? ''); ?>"><i class="bi bi-pencil-square me-1"></i>Update</button>
                                 <?php if ($r['details_added_at']): ?>
-                                    <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $rid; ?>" aria-expanded="false"><i class="bi bi-chevron-down"></i> Details</button>
-                                <?php else: ?>
-                                    <small class="text-muted">&mdash;</small>
+                                    <button class="btn btn-sm btn-outline-success" type="button" data-bs-toggle="collapse" data-bs-target="#<?php echo $rid; ?>" aria-expanded="false" title="Optional details"><i class="bi bi-chevron-down"></i> Details</button>
                                 <?php endif; ?>
                             </td>
                         </tr>
                         <?php if ($r['details_added_at']): ?>
                         <tr class="collapse details-row" id="<?php echo $rid; ?>">
-                            <td colspan="11">
+                            <td colspan="12">
                                 <div class="details-grid">
                                     <div><span>Email</span><?php echo $r['email'] ? '<a href="mailto:' . e($r['email']) . '">' . e($r['email']) . '</a>' : '&mdash;'; ?></div>
                                     <div><span>Passing year</span><?php echo e($r['passing_year'] ?: '—'); ?></div>
@@ -239,6 +301,57 @@ function sel($value, $current) { return $value === $current ? ' selected' : ''; 
         </div>
     </main>
 
+    <!-- Update status / remark -->
+    <div class="modal fade" id="leadModal" tabindex="-1" aria-labelledby="leadModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="index.php">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="leadModalTitle">Update lead</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="action" value="update_lead">
+                    <input type="hidden" name="csrf" value="<?php echo e(tn_admin_csrf()); ?>">
+                    <input type="hidden" name="return" value="<?php echo e(http_build_query($_GET)); ?>">
+                    <input type="hidden" name="id" id="leadId">
+                    <p class="mb-3"><strong id="leadRef"></strong> &middot; <span id="leadName"></span></p>
+                    <label class="form-label fw-semibold" for="leadStatus">Status</label>
+                    <select class="form-select mb-3" name="status" id="leadStatus" required>
+                        <?php foreach (BusinessLogic::STATUSES as $o): ?><option><?php echo e($o); ?></option><?php endforeach; ?>
+                    </select>
+                    <label class="form-label fw-semibold" for="leadRemark">Remark</label>
+                    <textarea class="form-control" name="remark" id="leadRemark" rows="5" maxlength="<?php echo BusinessLogic::REMARK_MAX; ?>" placeholder="What did the customer say? e.g. Interested in March 2027, will send documents next week."></textarea>
+                    <div class="form-text"><span id="leadCount">0</span> / <?php echo BusinessLogic::REMARK_MAX; ?> characters</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-tn"><i class="bi bi-check2 me-1"></i>Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // fill the update window from the row's button
+        (function () {
+            var modal = document.getElementById('leadModal');
+            var remark = document.getElementById('leadRemark');
+            var count = document.getElementById('leadCount');
+            function updateCount() { count.textContent = remark.value.length; }
+            remark.addEventListener('input', updateCount);
+            modal.addEventListener('show.bs.modal', function (ev) {
+                var b = ev.relatedTarget;
+                if (!b) { return; }
+                document.getElementById('leadId').value = b.getAttribute('data-id');
+                document.getElementById('leadRef').textContent = b.getAttribute('data-ref');
+                document.getElementById('leadName').textContent = b.getAttribute('data-name');
+                document.getElementById('leadStatus').value = b.getAttribute('data-status');
+                remark.value = b.getAttribute('data-remark');
+                updateCount();
+            });
+            modal.addEventListener('shown.bs.modal', function () { remark.focus(); });
+        })();
+    </script>
 </body>
 </html>

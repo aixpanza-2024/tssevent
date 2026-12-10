@@ -72,6 +72,7 @@ $programmes = [
 <head>
     <!-- Meta Tags -->
     <meta charset="utf-8">
+    <?php include_once __DIR__ . '/analytics.php'; ?>
     <meta content="width=device-width, initial-scale=1, shrink-to-fit=no" name="viewport">
     <meta name="description" content="Start your journey to Germany with TransNational Global: check your eligibility for Ausbildung, nursing, career opportunities and international higher education.">
 

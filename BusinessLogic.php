@@ -26,6 +26,9 @@ class BusinessLogic {
     const FIELDS_OTHER = ['Healthcare', 'Engineering', 'Hospitality', 'IT', 'Other', 'Need Guidance'];
     const GERMAN_LEVELS = ['Not Started', 'Currently Learning', 'A1', 'A2', 'B1', 'B2', 'Above B2'];
     const DESTINATIONS = ['Germany', 'Sweden', 'Other', 'Open to Suggestions'];
+    // admin lead status (new registrations start as Pending)
+    const STATUSES = ['Pending', 'Contacted', 'Follow Up', 'Confirmed', 'Not Interested', 'Rejected'];
+    const REMARK_MAX = 2000;
 
     private $dataAccess;
 
@@ -131,7 +134,19 @@ class BusinessLogic {
             'programme' => self::pick($get['programme'] ?? '', self::PROGRAMMES) ?? '',
             'district' => self::pick($get['district'] ?? '', self::DISTRICTS) ?? '',
             'qualification' => self::pick($get['qualification'] ?? '', self::QUALIFICATIONS) ?? '',
+            'status' => self::pick($get['status'] ?? '', self::STATUSES) ?? '',
         ];
+    }
+
+    /** Admin: update a lead's status and remark. Returns true, or an error message. */
+    public function updateLead($id, array $in) {
+        $status = self::pick($in['status'] ?? '', self::STATUSES);
+        if (!$status) { return 'Please choose a valid status.'; }
+        if (!$this->dataAccess->getRegistration((int) $id)) { return 'That registration no longer exists.'; }
+        // keep line breaks, drop other control characters
+        $remark = trim(preg_replace('/[^\P{C}\n\t]/u', '', str_replace("\r\n", "\n", (string) ($in['remark'] ?? ''))));
+        $remark = $remark === '' ? null : mb_substr($remark, 0, self::REMARK_MAX);
+        return $this->dataAccess->updateLead((int) $id, $status, $remark) ? true : 'Could not save. Please try again.';
     }
 
     public function fetchRegistrations(array $filters, $page = 1, $perPage = 20) {
@@ -151,12 +166,14 @@ class BusinessLogic {
         $out = [[
             'Ref No', 'Registered On', 'Name', 'WhatsApp', 'Age', 'Qualification', 'Programme', 'Preferred Intake', 'District',
             'German Level', 'Email', 'Passing Year', 'Preferred Field', 'Experience (yrs) / Score (%)', 'Destination',
+            'Status', 'Remark', 'Status Updated',
         ]];
         foreach ($this->dataAccess->exportRegistrations($filters) as $r) {
             $row = [
                 self::refNo($r['id']), $r['created_at'], $r['name'], '(' . ($r['country_code'] ?? '+91') . ') ' . $r['whatsapp'], $r['age'], $r['qualification'],
                 $r['programme'], $r['intake'], $r['district'], $r['german_level'], $r['email'], $r['passing_year'],
                 $r['preferred_field'], $r['experience_or_score'], $r['destination'],
+                $r['status'] ?? 'Pending', $r['remark'] ?? '', $r['status_updated_at'] ?? '',
             ];
             // stop spreadsheet apps treating a value as a formula
             $out[] = array_map(function ($v) {

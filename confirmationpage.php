@@ -21,6 +21,7 @@ $ref = $reg ? BusinessLogic::refNo($reg['id']) : '';
 <head>
     <!-- Meta Tags -->
     <meta charset="utf-8">
+    <?php include_once __DIR__ . '/analytics.php'; ?>
     <meta content="width=device-width, initial-scale=1, shrink-to-fit=no" name="viewport">
     <meta name="robots" content="noindex">
 
