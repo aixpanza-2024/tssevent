@@ -121,7 +121,7 @@
     }
 
     function choose(programme) {
-        if (step === 1 && programme) { f('programme').value = programme; clearError('programme'); }
+        if (step === 1 && programme) { f('programme').value = programme; clearError('programme'); toggleOther(); }
         goToForm();
         setTimeout(function () {
             var first = form.querySelector('.tn-step:not([hidden]) input:not([type=hidden]), .tn-step:not([hidden]) select');
@@ -205,6 +205,7 @@
             return '';
         },
         programme: function (v) { return v ? '' : 'Please choose a programme.'; },
+        programme_other: function (v) { return !isOthers() || v.trim().length >= 2 ? '' : 'Please enter your course.'; },
         consent: function (v, el) { return el.checked ? '' : 'Please tick the consent box to continue.'; },
         // step 2 (optional): only checked when something is entered
         email: function (v) { return !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? '' : 'Enter a valid email address.'; },
@@ -220,8 +221,19 @@
         }
     };
     // mandatory: name, phone, programme, consent (age is checked only if filled in)
-    var step1Fields = ['name', 'phone', 'programme', 'age', 'consent'];
+    var step1Fields = ['name', 'phone', 'programme', 'programme_other', 'age', 'consent'];
     var step2Fields = ['email', 'passing_year', 'extra'];
+
+    // "Others" programme: show a box to type the course
+    function isOthers() { return f('programme').value === form.getAttribute('data-prog-others'); }
+    function toggleOther() {
+        var box = document.getElementById('tnOther');
+        box.hidden = !isOthers();
+        f('programme_other').required = isOthers();
+        if (!isOthers()) { clearError('programme_other'); }
+    }
+    f('programme').addEventListener('change', toggleOther);
+    toggleOther();
 
     function check(name) {
         var el = f(name);

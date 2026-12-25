@@ -94,7 +94,7 @@ $programmes = [
     <link href="assets/css/model-window.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
     <!-- TransNational theme (logo colours) + the three sections -->
-    <link href="assets/css/transnational.css?v=21" rel="stylesheet">
+    <link href="assets/css/transnational.css?v=22" rel="stylesheet">
 </head>
 
 <body data-spy="scroll" data-target=".navbar" data-offset="90">
@@ -157,7 +157,7 @@ include_once('header.php');
                     <form id="tnForm" method="post" action="index.php" novalidate
                           data-fields-ausbildung='<?php echo e(json_encode(BusinessLogic::FIELDS_AUSBILDUNG)); ?>'
                           data-fields-other='<?php echo e(json_encode(BusinessLogic::FIELDS_OTHER)); ?>'
-                          data-prog-ausbildung="<?php echo e(BusinessLogic::PROG_AUSBILDUNG); ?>"
+                          data-prog-others="<?php echo e(BusinessLogic::PROG_OTHERS); ?>" data-prog-ausbildung="<?php echo e(BusinessLogic::PROG_AUSBILDUNG); ?>"
                           data-prog-experience='<?php echo e(json_encode(BusinessLogic::PROG_EXPERIENCE)); ?>'>
                         <input type="hidden" name="csrf" value="<?php echo e($_SESSION['tn_csrf']); ?>">
                         <input type="hidden" name="action" value="register">
@@ -179,6 +179,7 @@ include_once('header.php');
                                 <label><span class="tn-lbl">District of Residence<?php echo tip('The district in the address on your passport. Choose Outside Kerala if your passport address is outside Kerala.'); ?></span><select name="district"><?php echo options(BusinessLogic::DISTRICTS); ?></select><small class="tn-err" data-for="district"></small></label>
                                 <label><span class="tn-lbl">Highest Educational<br><span class="tn-nowrap">Qualification<?php echo tip('The highest course you have completed. If you are still studying, choose the last one you finished.'); ?></span></span><select name="qualification"><?php echo options(BusinessLogic::QUALIFICATIONS); ?></select><small class="tn-err" data-for="qualification"></small></label>
                                 <label><span class="tn-lbl">Preferred Programme /<br><span class="tn-nowrap">Career Path <span class="tn-req">*</span><?php echo tip('The pathway you want to know about.'); ?></span></span><select name="programme" required><?php echo options(BusinessLogic::PROGRAMMES); ?></select><small class="tn-err" data-for="programme"></small></label>
+                                <label class="tn-other" id="tnOther" hidden><span class="tn-lbl">Please specify your course <span class="tn-req">*</span></span><input type="text" name="programme_other" placeholder="Enter the course you are interested in" maxlength="120"><small class="tn-err" data-for="programme_other"></small></label>
                                 <label><span class="tn-lbl">Preferred Intake<?php echo tip('Optional. When you would like to start. Choose Flexible if you are open to other intakes.'); ?></span><select name="intake"><?php echo options(BusinessLogic::INTAKES); ?></select><small class="tn-err" data-for="intake"></small></label>
                                 <label><span class="tn-lbl">German Language Proficiency<?php echo tip('Optional. Your current German level. Choose Not Started if you have not begun learning yet.'); ?></span><select name="language"><?php echo options(BusinessLogic::GERMAN_LEVELS); ?></select><small class="tn-err" data-for="language"></small></label>
                             </div>
@@ -271,6 +272,6 @@ include_once('header.php');
 <script src="assets/js/jquery.pagepiling.min.js"></script>
 <script src="assets/js/contact_us.js"></script>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/transnational.js?v=10"></script>
+<script src="assets/js/transnational.js?v=11"></script>
 </body>
 </html>

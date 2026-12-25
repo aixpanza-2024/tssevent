@@ -41,6 +41,7 @@ class DataAccess {
             age TINYINT UNSIGNED NULL,
             qualification VARCHAR(60) NULL,
             programme VARCHAR(60) NOT NULL,
+            programme_other VARCHAR(120) NULL,
             intake VARCHAR(40) NULL,
             district VARCHAR(60) NULL,
             email VARCHAR(160) NULL,
@@ -82,6 +83,7 @@ class DataAccess {
         if (isset($cols['age']) && $colsNull['age'] === 'NO') {
             $alter[] = 'MODIFY age TINYINT UNSIGNED NULL, MODIFY qualification VARCHAR(60) NULL, MODIFY district VARCHAR(60) NULL, MODIFY consent TINYINT(1) NOT NULL DEFAULT 0';
         }
+        if (!isset($cols['programme_other'])) { $alter[] = 'ADD COLUMN programme_other VARCHAR(120) NULL AFTER programme'; }
         // admin lead tracking: status + remark
         if (!isset($cols['status'])) {
             $alter[] = "ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'Pending' AFTER consent, ADD COLUMN remark TEXT NULL AFTER status, ADD COLUMN status_updated_at DATETIME NULL AFTER remark, ADD KEY idx_status (status)";
@@ -97,12 +99,12 @@ class DataAccess {
     /** Step 1 (required fields). Returns the new id, or false. */
     public function createRegistration(array $d) {
         $stmt = $this->db->prepare(
-            'INSERT INTO tn_registrations (name, country_code, whatsapp, age, qualification, programme, intake, district, german_level, consent)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO tn_registrations (name, country_code, whatsapp, age, qualification, programme, programme_other, intake, district, german_level, consent)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         if (!$stmt) { $this->log('Prepare failed: ' . $this->db->error); return false; }
-        $stmt->bind_param('sssisssssi', $d['name'], $d['country_code'], $d['whatsapp'], $d['age'], $d['qualification'],
-            $d['programme'], $d['intake'], $d['district'], $d['german_level'], $d['consent']);
+        $stmt->bind_param('sssissssssi', $d['name'], $d['country_code'], $d['whatsapp'], $d['age'], $d['qualification'],
+            $d['programme'], $d['programme_other'], $d['intake'], $d['district'], $d['german_level'], $d['consent']);
         if (!$stmt->execute()) { $this->log('Insert failed: ' . $stmt->error); $stmt->close(); return false; }
         $id = $stmt->insert_id;
         $stmt->close();

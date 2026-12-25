@@ -256,7 +256,7 @@ function statusClass($s) {
                             </td>
                             <td><?php echo $r['age'] !== null ? (int) $r['age'] : '—'; ?></td>
                             <td><?php echo e($r['qualification'] ?: '—'); ?></td>
-                            <td><span class="prog"><?php echo e($r['programme']); ?></span></td>
+                            <td><span class="prog"><?php echo e($r['programme']); ?></span><?php if (!empty($r['programme_other'])): ?><small class="d-block mt-1"><?php echo e($r['programme_other']); ?></small><?php endif; ?></td>
                             <td><?php echo e($r['intake'] ?: '—'); ?></td>
                             <td><?php echo e($r['district'] ?: '—'); ?></td>
                             <td><?php echo e($r['german_level'] ?: '—'); ?></td>

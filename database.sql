@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS tn_registrations (
     age TINYINT UNSIGNED NULL,
     qualification VARCHAR(60) NULL,
     programme VARCHAR(60) NOT NULL,
+    programme_other VARCHAR(120) NULL,
     intake VARCHAR(40) NULL,
     district VARCHAR(60) NULL,
     german_level VARCHAR(40) NULL,

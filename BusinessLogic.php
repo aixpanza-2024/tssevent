@@ -8,7 +8,8 @@ require_once __DIR__ . '/DataAccess.php';
  */
 class BusinessLogic {
     // Lists below follow the client-approved form content (TransNational_Registration_Client_Approval_Updated.pdf)
-    const PROGRAMMES = ['Germany Ausbildung', 'Career Opportunities in Germany / Vacancy', 'International Higher Education (Study Abroad)'];
+    const PROGRAMMES = ['Germany Ausbildung', 'Career Opportunities in Germany / Vacancy', 'International Higher Education (Study Abroad)', 'Others'];
+    const PROG_OTHERS = 'Others'; // asks the visitor to type their course
     const PROG_AUSBILDUNG = 'Germany Ausbildung';
     // programmes where step 2 asks for work experience instead of academic %
     const PROG_EXPERIENCE = ['Career Opportunities in Germany / Vacancy'];
@@ -73,6 +74,7 @@ class BusinessLogic {
         if (strlen($phone) > 10 && strpos($phone, $codeDigits) === 0) { $phone = substr($phone, strlen($codeDigits)); } // code typed twice
         // Mandatory: name, WhatsApp number, programme. Everything else is optional.
         $prog = self::pick($in['programme'] ?? '', self::PROGRAMMES);
+        $progOther = $prog === self::PROG_OTHERS ? self::clean($in['programme_other'] ?? '', 120) : null;
         $ageRaw = trim((string) ($in['age'] ?? ''));
         $age = $ageRaw === '' ? null : filter_var($ageRaw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 15, 'max_range' => 60]]);
         $qual = self::pick($in['qualification'] ?? '', self::QUALIFICATIONS);   // optional
@@ -86,6 +88,7 @@ class BusinessLogic {
             $e['phone'] = $code === '+91' ? 'Enter a valid 10-digit Indian mobile number.' : 'Enter a valid mobile number (6 to 14 digits, without the country code).';
         }
         if (!$prog) { $e['programme'] = 'Please choose a programme.'; }
+        if ($prog === self::PROG_OTHERS && mb_strlen($progOther) < 2) { $e['programme_other'] = 'Please enter your course.'; }
         if (!$consent) { $e['consent'] = 'Please tick the consent box to continue.'; }
         if ($age === false) { $e['age'] = 'Age must be between 15 and 60.'; } // only checked when filled in
         if ($e) { return ['ok' => false, 'errors' => $e]; }
@@ -96,7 +99,7 @@ class BusinessLogic {
 
         $id = $this->dataAccess->createRegistration([
             'name' => $name, 'country_code' => $code, 'whatsapp' => $phone, 'age' => $age,
-            'qualification' => $qual, 'programme' => $prog, 'intake' => $intake, 'district' => $dist,
+            'qualification' => $qual, 'programme' => $prog, 'programme_other' => $progOther, 'intake' => $intake, 'district' => $dist,
             'german_level' => $german, 'consent' => $consent,
         ]);
         if (!$id) { return ['ok' => false, 'errors' => ['form' => 'Something went wrong. Please try again in a moment.']]; }
@@ -164,14 +167,14 @@ class BusinessLogic {
 
     public function exportToCSV(array $filters) {
         $out = [[
-            'Ref No', 'Registered On', 'Name', 'WhatsApp', 'Age', 'Qualification', 'Programme', 'Preferred Intake', 'District',
+            'Ref No', 'Registered On', 'Name', 'WhatsApp', 'Age', 'Qualification', 'Programme', 'Other Course', 'Preferred Intake', 'District',
             'German Level', 'Email', 'Passing Year', 'Preferred Field', 'Experience (yrs) / Score (%)', 'Destination',
             'Status', 'Remark', 'Status Updated',
         ]];
         foreach ($this->dataAccess->exportRegistrations($filters) as $r) {
             $row = [
                 self::refNo($r['id']), $r['created_at'], $r['name'], '(' . ($r['country_code'] ?? '+91') . ') ' . $r['whatsapp'], $r['age'], $r['qualification'],
-                $r['programme'], $r['intake'], $r['district'], $r['german_level'], $r['email'], $r['passing_year'],
+                $r['programme'], $r['programme_other'] ?? '', $r['intake'], $r['district'], $r['german_level'], $r['email'], $r['passing_year'],
                 $r['preferred_field'], $r['experience_or_score'], $r['destination'],
                 $r['status'] ?? 'Pending', $r['remark'] ?? '', $r['status_updated_at'] ?? '',
             ];

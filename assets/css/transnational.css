@@ -450,3 +450,7 @@ a:active, a:hover { color: var(--tn-orange-text); }
 
 /* required-field asterisk */
 .tn-req { color: #d32f2f; font-weight: 700; }
+
+/* "Others" programme: course box, full width under the programme row */
+.tn-fields > label.tn-other { grid-column: 1 / -1; }
+.tn-fields > label.tn-other[hidden] { display: none; }

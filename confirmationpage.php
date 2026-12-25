@@ -42,7 +42,7 @@ $ref = $reg ? BusinessLogic::refNo($reg['id']) : '';
     <link href="assets/css/jquery.pagepiling.css" rel="stylesheet">
     <link href="assets/css/model-window.css" rel="stylesheet">
     <link href="assets/css/style.css" rel="stylesheet">
-    <link href="assets/css/transnational.css?v=21" rel="stylesheet">
+    <link href="assets/css/transnational.css?v=22" rel="stylesheet">
     <style>
         /* Section scrolls inside pagepiling; card is centred with auto margins so tall content never gets clipped */
         .pp-section.tn-success { background: url("assets/img/reviews_bg.jpg") center / cover no-repeat, #fff !important; height: 100vh !important; overflow-y: auto !important; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
@@ -121,6 +121,6 @@ include_once('header2.php');
 <script src="assets/js/jquery.pagepiling.min.js"></script>
 <script src="assets/js/contact_us.js"></script>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/transnational.js?v=10"></script>
+<script src="assets/js/transnational.js?v=11"></script>
 </body>
 </html>
